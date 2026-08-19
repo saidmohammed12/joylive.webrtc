@@ -4,11 +4,13 @@ const WebSocket = require("ws");
 const PORT = process.env.PORT || 10000;
 
 const httpServer = http.createServer((req, res) => {
+
   res.writeHead(200, {
     "Content-Type": "text/plain; charset=utf-8"
   });
 
   res.end("JoyLive WebRTC Server is running!");
+
 });
 
 const wss = new WebSocket.Server({
@@ -17,17 +19,55 @@ const wss = new WebSocket.Server({
 
 const rooms = new Map();
 
+
+/* =========================
+   SEND TO ROOM
+========================= */
+
+function sendToRoom(room, sender, message) {
+
+  room.forEach((client) => {
+
+    if (
+      client !== sender &&
+      client.readyState === WebSocket.OPEN
+    ) {
+
+      client.send(
+        JSON.stringify(message)
+      );
+
+    }
+
+  });
+
+}
+
+
+/* =========================
+   CONNECTION
+========================= */
+
 wss.on("connection", (socket) => {
 
   let roomId = null;
 
-  console.log("WebSocket client connected");
+  console.log(
+    "WebSocket client connected"
+  );
+
+
+  /* =========================
+     MESSAGE
+  ========================= */
 
   socket.on("message", (data) => {
 
     try {
 
-      const message = JSON.parse(data.toString());
+      const message =
+        JSON.parse(data.toString());
+
 
       /* =========================
          JOIN ROOM
@@ -35,46 +75,48 @@ wss.on("connection", (socket) => {
 
       if (message.type === "join") {
 
-        roomId = String(
-          message.room || "joylive-room-1"
-        );
+        roomId =
+          String(
+            message.room ||
+            "joylive-room-1"
+          );
+
 
         if (!rooms.has(roomId)) {
-          rooms.set(roomId, new Set());
+
+          rooms.set(
+            roomId,
+            new Set()
+          );
+
         }
 
-        const room = rooms.get(roomId);
+
+        const room =
+          rooms.get(roomId);
+
 
         room.add(socket);
+
 
         console.log(
           `Client joined room: ${roomId}`
         );
 
-        /*
-         * Notify existing users
-         * that a new user joined.
-         */
 
-        room.forEach((client) => {
-
-          if (
-            client !== socket &&
-            client.readyState === WebSocket.OPEN
-          ) {
-
-            client.send(
-              JSON.stringify({
-                type: "user-joined"
-              })
-            );
-
+        sendToRoom(
+          room,
+          socket,
+          {
+            type: "user-joined"
           }
+        );
 
-        });
 
         return;
+
       }
+
 
       /* =========================
          REQUIRE ROOM
@@ -84,30 +126,235 @@ wss.on("connection", (socket) => {
         return;
       }
 
-      const room = rooms.get(roomId);
+
+      const room =
+        rooms.get(roomId);
+
 
       if (!room) {
         return;
       }
 
+
       /* =========================
-         RELAY SIGNAL
+         GIFT
       ========================= */
 
-      room.forEach((client) => {
+      if (message.type === "gift") {
+
+        let quantity =
+          Number(message.quantity);
+
+
+        /*
+         * حماية الكمية
+         * الحد الأدنى 1
+         * الحد الأقصى 600
+         */
 
         if (
-          client !== socket &&
-          client.readyState === WebSocket.OPEN
+          !Number.isFinite(quantity)
         ) {
 
-          client.send(
-            JSON.stringify(message)
-          );
+          quantity = 1;
 
         }
 
-      });
+
+        quantity =
+          Math.floor(quantity);
+
+
+        if (quantity < 1) {
+          quantity = 1;
+        }
+
+
+        if (quantity > 600) {
+          quantity = 600;
+        }
+
+
+        const gift =
+          String(
+            message.gift ||
+            "🎁 هدية"
+          );
+
+
+        console.log(
+          `Gift: ${gift} x${quantity}`
+        );
+
+
+        sendToRoom(
+          room,
+          socket,
+          {
+            type: "gift",
+            gift: gift,
+            quantity: quantity
+          }
+        );
+
+
+        return;
+
+      }
+
+
+      /* =========================
+         CLIMB REQUEST
+      ========================= */
+
+      if (
+        message.type ===
+        "climb-request"
+      ) {
+
+        console.log(
+          "Climb request received"
+        );
+
+
+        sendToRoom(
+          room,
+          socket,
+          {
+            type: "climb-request",
+            user:
+              String(
+                message.user ||
+                "عضو JoyLive"
+              )
+          }
+        );
+
+
+        return;
+
+      }
+
+
+      /* =========================
+         CLIMB ACCEPTED
+      ========================= */
+
+      if (
+        message.type ===
+        "climb-accepted"
+      ) {
+
+        console.log(
+          "Climb request accepted"
+        );
+
+
+        sendToRoom(
+          room,
+          socket,
+          {
+            type: "climb-accepted"
+          }
+        );
+
+
+        return;
+
+      }
+
+
+      /* =========================
+         CLIMB REJECTED
+      ========================= */
+
+      if (
+        message.type ===
+        "climb-rejected"
+      ) {
+
+        console.log(
+          "Climb request rejected"
+        );
+
+
+        sendToRoom(
+          room,
+          socket,
+          {
+            type: "climb-rejected"
+          }
+        );
+
+
+        return;
+
+      }
+
+
+      /* =========================
+         CHAT
+      ========================= */
+
+      if (message.type === "chat") {
+
+        const text =
+          String(
+            message.text || ""
+          ).trim();
+
+
+        if (!text) {
+          return;
+        }
+
+
+        sendToRoom(
+          room,
+          socket,
+          {
+            type: "chat",
+            text: text
+          }
+        );
+
+
+        return;
+
+      }
+
+
+      /* =========================
+         WEBRTC SIGNALING
+      ========================= */
+
+      if (
+        message.type === "offer" ||
+        message.type === "answer" ||
+        message.type === "candidate"
+      ) {
+
+        sendToRoom(
+          room,
+          socket,
+          message
+        );
+
+
+        return;
+
+      }
+
+
+      /* =========================
+         OTHER MESSAGES
+      ========================= */
+
+      sendToRoom(
+        room,
+        socket,
+        message
+      );
 
     }
 
@@ -122,6 +369,7 @@ wss.on("connection", (socket) => {
 
   });
 
+
   /* =========================
      DISCONNECT
   ========================= */
@@ -132,41 +380,37 @@ wss.on("connection", (socket) => {
       "WebSocket client disconnected"
     );
 
+
     if (!roomId) {
       return;
     }
 
-    const room = rooms.get(roomId);
+
+    const room =
+      rooms.get(roomId);
+
 
     if (!room) {
       return;
     }
 
+
     room.delete(socket);
 
-    /*
-     * Notify remaining users.
-     */
 
-    room.forEach((client) => {
-
-      if (
-        client.readyState === WebSocket.OPEN
-      ) {
-
-        client.send(
-          JSON.stringify({
-            type: "user-left"
-          })
-        );
-
+    sendToRoom(
+      room,
+      socket,
+      {
+        type: "user-left"
       }
+    );
 
-    });
 
     if (room.size === 0) {
 
       rooms.delete(roomId);
+
 
       console.log(
         `Room deleted: ${roomId}`
@@ -175,6 +419,11 @@ wss.on("connection", (socket) => {
     }
 
   });
+
+
+  /* =========================
+     ERROR
+  ========================= */
 
   socket.on("error", (error) => {
 
@@ -192,14 +441,18 @@ wss.on("connection", (socket) => {
    START SERVER
 ========================= */
 
-httpServer.listen(PORT, "0.0.0.0", () => {
+httpServer.listen(
+  PORT,
+  "0.0.0.0",
+  () => {
 
-  console.log(
-    `JoyLive WebRTC server running on port ${PORT}`
-  );
+    console.log(
+      `JoyLive WebRTC server running on port ${PORT}`
+    );
 
-  console.log(
-    `Port: ${PORT}`
-  );
+    console.log(
+      `Port: ${PORT}`
+    );
 
-});
+  }
+);
