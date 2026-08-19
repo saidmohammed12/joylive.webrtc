@@ -1,26 +1,43 @@
+const http = require("http");
 const WebSocket = require("ws");
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 10000;
 
-const server = new WebSocket.Server({
-  port: PORT
+const httpServer = http.createServer((req, res) => {
+  res.writeHead(200, {
+    "Content-Type": "text/plain; charset=utf-8"
+  });
+
+  res.end("JoyLive WebRTC Server is running!");
+});
+
+const wss = new WebSocket.Server({
+  server: httpServer
 });
 
 const rooms = new Map();
 
-server.on("connection", (socket) => {
+wss.on("connection", (socket) => {
 
   let roomId = null;
+
+  console.log("WebSocket client connected");
 
   socket.on("message", (data) => {
 
     try {
 
-      const message = JSON.parse(data);
+      const message = JSON.parse(data.toString());
+
+      /* =========================
+         JOIN ROOM
+      ========================= */
 
       if (message.type === "join") {
 
-        roomId = message.room;
+        roomId = String(
+          message.room || "joylive-room-1"
+        );
 
         if (!rooms.has(roomId)) {
           rooms.set(roomId, new Set());
@@ -30,14 +47,27 @@ server.on("connection", (socket) => {
 
         room.add(socket);
 
-        room.forEach(client => {
+        console.log(
+          `Client joined room: ${roomId}`
+        );
 
-          if (client !== socket &&
-              client.readyState === WebSocket.OPEN) {
+        /*
+         * Notify existing users
+         * that a new user joined.
+         */
 
-            client.send(JSON.stringify({
-              type: "user-joined"
-            }));
+        room.forEach((client) => {
+
+          if (
+            client !== socket &&
+            client.readyState === WebSocket.OPEN
+          ) {
+
+            client.send(
+              JSON.stringify({
+                type: "user-joined"
+              })
+            );
 
           }
 
@@ -45,6 +75,10 @@ server.on("connection", (socket) => {
 
         return;
       }
+
+      /* =========================
+         REQUIRE ROOM
+      ========================= */
 
       if (!roomId) {
         return;
@@ -56,18 +90,28 @@ server.on("connection", (socket) => {
         return;
       }
 
-      room.forEach(client => {
+      /* =========================
+         RELAY SIGNAL
+      ========================= */
 
-        if (client !== socket &&
-            client.readyState === WebSocket.OPEN) {
+      room.forEach((client) => {
 
-          client.send(JSON.stringify(message));
+        if (
+          client !== socket &&
+          client.readyState === WebSocket.OPEN
+        ) {
+
+          client.send(
+            JSON.stringify(message)
+          );
 
         }
 
       });
 
-    } catch (error) {
+    }
+
+    catch(error) {
 
       console.error(
         "Message error:",
@@ -78,7 +122,15 @@ server.on("connection", (socket) => {
 
   });
 
+  /* =========================
+     DISCONNECT
+  ========================= */
+
   socket.on("close", () => {
+
+    console.log(
+      "WebSocket client disconnected"
+    );
 
     if (!roomId) {
       return;
@@ -92,26 +144,62 @@ server.on("connection", (socket) => {
 
     room.delete(socket);
 
-    room.forEach(client => {
+    /*
+     * Notify remaining users.
+     */
 
-      if (client.readyState === WebSocket.OPEN) {
+    room.forEach((client) => {
 
-        client.send(JSON.stringify({
-          type: "user-left"
-        }));
+      if (
+        client.readyState === WebSocket.OPEN
+      ) {
+
+        client.send(
+          JSON.stringify({
+            type: "user-left"
+          })
+        );
 
       }
 
     });
 
     if (room.size === 0) {
+
       rooms.delete(roomId);
+
+      console.log(
+        `Room deleted: ${roomId}`
+      );
+
     }
+
+  });
+
+  socket.on("error", (error) => {
+
+    console.error(
+      "WebSocket error:",
+      error
+    );
 
   });
 
 });
 
-console.log(
-  `JoyLive WebRTC server running on port ${PORT}`
-);
+
+/* =========================
+   START SERVER
+========================= */
+
+httpServer.listen(PORT, "0.0.0.0", () => {
+
+  console.log(
+    `JoyLive WebRTC server running on port ${PORT}`
+  );
+
+  console.log(
+    `Port: ${PORT}`
+  );
+
+});
