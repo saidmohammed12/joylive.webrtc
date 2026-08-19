@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>JoyLive Live</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{
+  margin:0;
+  width:100%;
+  height:100%;
+  background:#000;
+  color:#fff;
+  font-family:Arial,sans-serif;
+  overflow:hidden
+}
+#app{
+  position:relative;
+  width:100%;
+  height:100vh;
+  background:#111
+}
+video{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  background:#111
+}
+.top{
+  position:absolute;
+  top:15px;
+  left:12px;
+  right:12px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  z-index:5
+}
+.host{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:rgba(0,0,0,.45);
+  padding:7px 10px;
+  border-radius:25px
+}
+.avatar{
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold
+}
+.hostName{font-weight:bold}
+.follow{
+  border:0;
+  color:#fff;
+  background:#ff2d75;
+  border-radius:18px;
+  padding:7px 12px
+}
+.stats{
+  background:rgba(0,0,0,.45);
+  padding:8px 12px;
+  border-radius:20px
+}
+.chat{
+  position:absolute;
+  right:12px;
+  bottom:105px;
+  width:72%;
+  max-height:38%;
+  overflow:hidden;
+  z-index:4
+}
+.msg{
+  display:block;
+  width:max-content;
+  max-width:95%;
+  margin:6px 0;
+  padding:8px 12px;
+  border-radius:18px;
+  background:rgba(0,0,0,.48);
+  font-size:14px
+}
+.bottom{
+  position:absolute;
+  left:10px;
+  right:10px;
+  bottom:15px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  z-index:6
+}
+.input{
+  flex:1;
+  border:0;
+  outline:0;
+  color:#fff;
+  background:rgba(0,0,0,.55);
+  border-radius:25px;
+  padding:13px
+}
+.btn{
+  width:48px;
+  height:48px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:rgba(0,0,0,.6);
+  font-size:21px
+}
+.gift{
+  background:linear-gradient(135deg,#ffb300,#ff2d75)
+}
+.start{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:10;
+  background:rgba(0,0,0,.65)
+}
+.start button{
+  border:0;
+  color:#fff;
+  font-size:18px;
+  font-weight:bold;
+  padding:16px 30px;
+  border-radius:30px;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff)
+}
+.hidden{display:none!important}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+
+  <video id="localVideo" autoplay muted playsinline></video>
+
+  <div class="top">
+
+    <div class="host">
+      <div class="avatar">J</div>
+      <div class="hostName">JoyLive</div>
+      <button class="follow" onclick="followHost()">متابعة</button>
+    </div>
+
+    <div class="stats">
+      👁 <span id="viewers">1</span>
+    </div>
+
+  </div>
+
+  <div class="chat" id="chat">
+
+    <div class="msg">👋 مرحباً بكم في JoyLive</div>
+
+    <div class="msg">
+      ❤️ أهلاً بالجميع في البث
+    </div>
+
+  </div>
+
+  <div class="bottom">
+
+    <input
+      id="message"
+      class="input"
+      placeholder="اكتب تعليقاً..."
+      onkeydown="sendEnter(event)"
+    >
+
+    <button class="btn" onclick="sendMessage()">💬</button>
+
+    <!-- زر الهدايا محفوظ -->
+    <button class="btn gift" onclick="openGifts()">🎁</button>
+
+    <button class="btn" onclick="toggleCamera()">📷</button>
+
+    <button class="btn" onclick="stopLive()">⛔</button>
+
+  </div>
+
+  <div id="startScreen" class="start">
+    <button onclick="startLive()">🔴 ابدأ البث المباشر</button>
+  </div>
+
+</div>
+
+<script>
+
+let stream = null;
+let cameraOn = true;
+
+async function startLive(){
+
+  try{
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:true,
+      audio:true
+    });
+
+    document.getElementById("localVideo").srcObject = stream;
+
+    document.getElementById("startScreen")
+      .classList.add("hidden");
+
+    addMessage("🎥 بدأ البث المباشر");
+
+  }catch(error){
+
+    alert(
+      "لم يتم السماح بالكاميرا والميكروفون. " +
+      "تأكد من إعطاء الموقع صلاحية الكاميرا والميكروفون."
+    );
+
+  }
+
+}
+
+function stopLive(){
+
+  if(stream){
+
+    stream.getTracks().forEach(track=>{
+      track.stop();
+    });
+
+    stream=null;
+  }
+
+  document.getElementById("startScreen")
+    .classList.remove("hidden");
+
+  addMessage("⛔ تم إيقاف البث");
+
+}
+
+function toggleCamera(){
+
+  if(!stream) return;
+
+  const track = stream.getVideoTracks()[0];
+
+  cameraOn = !cameraOn;
+
+  track.enabled = cameraOn;
+
+  addMessage(
+    cameraOn
+    ? "📷 تم تشغيل الكاميرا"
+    : "📷 تم إيقاف الكاميرا"
+  );
+
+}
+
+function sendMessage(){
+
+  const input=document.getElementById("message");
+  const text=input.value.trim();
+
+  if(!text)return;
+
+  addMessage("💬 أنت: "+text);
+
+  input.value="";
+
+}
+
+function sendEnter(event){
+
+  if(event.key==="Enter"){
+    sendMessage();
+  }
+
+}
+
+function addMessage(text){
+
+  const chat=document.getElementById("chat");
+
+  const msg=document.createElement("div");
+
+  msg.className="msg";
+
+  msg.textContent=text;
+
+  chat.appendChild(msg);
+
+  chat.scrollTop=chat.scrollHeight;
+
+}
+
+function followHost(){
+
+  addMessage("❤️ تمت المتابعة");
+
+}
+
+function openGifts(){
+
+  /*
+    الهدايا الموجودة في JoyLive تبقى كما هي.
+    سنربط هذا الزر بصفحة/نظام الهدايا الحالي
+    في الخطوة التالية.
+  */
+
+  addMessage("🎁 افتح الهدايا لإرسال هدية للمضيف");
+
+}
+
+setInterval(()=>{
+
+  const viewers=document.getElementById("viewers");
+
+  let number=parseInt(viewers.textContent)||1;
+
+  number += Math.floor(Math.random()*3);
+
+  viewers.textContent=number;
+
+},5000);
+
+</script>
+
+</body>
+</html>
