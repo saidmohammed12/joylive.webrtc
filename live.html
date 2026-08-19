@@ -3,31 +3,44 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>JoyLive Live</title>
+<title>JoyLive - Live</title>
 
 <style>
-*{box-sizing:border-box}
-html,body{
+*{
+  box-sizing:border-box;
   margin:0;
+  padding:0;
+  font-family:Arial,sans-serif;
+}
+
+html,body{
   width:100%;
   height:100%;
   background:#000;
+  overflow:hidden;
   color:#fff;
-  font-family:Arial,sans-serif;
-  overflow:hidden
 }
+
 #app{
   position:relative;
   width:100%;
   height:100vh;
-  background:#111
+  background:#111;
 }
-video{
+
+#localVideo{
   width:100%;
   height:100%;
   object-fit:cover;
-  background:#111
+  background:#111;
 }
+
+.overlay{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+
 .top{
   position:absolute;
   top:15px;
@@ -36,108 +49,209 @@ video{
   display:flex;
   justify-content:space-between;
   align-items:center;
-  z-index:5
+  pointer-events:auto;
 }
+
 .host{
   display:flex;
   align-items:center;
   gap:8px;
   background:rgba(0,0,0,.45);
-  padding:7px 10px;
-  border-radius:25px
+  padding:6px 9px;
+  border-radius:30px;
 }
+
 .avatar{
-  width:38px;
-  height:38px;
+  width:40px;
+  height:40px;
   border-radius:50%;
   background:linear-gradient(135deg,#ff2d75,#7b2cff);
   display:flex;
-  align-items:center;
   justify-content:center;
-  font-weight:bold
+  align-items:center;
+  font-size:18px;
+  font-weight:bold;
 }
-.hostName{font-weight:bold}
+
+.host-info{
+  display:flex;
+  flex-direction:column;
+}
+
+.host-name{
+  font-weight:bold;
+  font-size:14px;
+}
+
 .follow{
   border:0;
-  color:#fff;
   background:#ff2d75;
-  border-radius:18px;
-  padding:7px 12px
+  color:white;
+  border-radius:15px;
+  padding:5px 10px;
+  cursor:pointer;
 }
-.stats{
-  background:rgba(0,0,0,.45);
-  padding:8px 12px;
-  border-radius:20px
+
+.viewers{
+  background:rgba(0,0,0,.5);
+  padding:9px 13px;
+  border-radius:20px;
+  font-size:14px;
 }
+
 .chat{
   position:absolute;
   right:12px;
-  bottom:105px;
-  width:72%;
+  bottom:125px;
+  width:75%;
   max-height:38%;
   overflow:hidden;
-  z-index:4
+  pointer-events:auto;
 }
-.msg{
-  display:block;
+
+.message{
   width:max-content;
   max-width:95%;
-  margin:6px 0;
+  background:rgba(0,0,0,.48);
   padding:8px 12px;
   border-radius:18px;
-  background:rgba(0,0,0,.48);
-  font-size:14px
+  margin-top:6px;
+  font-size:14px;
 }
+
 .bottom{
   position:absolute;
+  bottom:15px;
   left:10px;
   right:10px;
-  bottom:15px;
   display:flex;
+  gap:7px;
   align-items:center;
-  gap:8px;
-  z-index:6
+  pointer-events:auto;
 }
-.input{
+
+.message-input{
   flex:1;
+  min-width:0;
   border:0;
-  outline:0;
-  color:#fff;
-  background:rgba(0,0,0,.55);
+  outline:none;
+  padding:13px 15px;
   border-radius:25px;
-  padding:13px
+  background:rgba(0,0,0,.6);
+  color:#fff;
 }
-.btn{
+
+.message-input::placeholder{
+  color:#ddd;
+}
+
+.circle-btn{
   width:48px;
   height:48px;
+  min-width:48px;
   border:0;
   border-radius:50%;
   color:#fff;
-  background:rgba(0,0,0,.6);
-  font-size:21px
+  background:rgba(0,0,0,.65);
+  font-size:20px;
+  cursor:pointer;
 }
-.gift{
-  background:linear-gradient(135deg,#ffb300,#ff2d75)
+
+.gift-btn{
+  background:linear-gradient(135deg,#ffb000,#ff2d75);
 }
-.start{
+
+.start-screen{
   position:absolute;
   inset:0;
+  background:rgba(0,0,0,.72);
   display:flex;
-  align-items:center;
   justify-content:center;
-  z-index:10;
-  background:rgba(0,0,0,.65)
+  align-items:center;
+  z-index:20;
 }
-.start button{
+
+.start-button{
   border:0;
-  color:#fff;
-  font-size:18px;
+  color:white;
+  font-size:19px;
   font-weight:bold;
-  padding:16px 30px;
+  padding:17px 32px;
   border-radius:30px;
-  background:linear-gradient(135deg,#ff2d75,#7b2cff)
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  cursor:pointer;
 }
-.hidden{display:none!important}
+
+.hidden{
+  display:none!important;
+}
+
+.gift-panel{
+  position:absolute;
+  left:10px;
+  right:10px;
+  bottom:80px;
+  background:rgba(20,20,20,.95);
+  border-radius:20px;
+  padding:15px;
+  display:none;
+  z-index:30;
+}
+
+.gift-panel h3{
+  text-align:center;
+  margin-bottom:12px;
+}
+
+.gifts{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+}
+
+.gift-item{
+  border:0;
+  background:#292929;
+  color:#fff;
+  border-radius:14px;
+  padding:12px 5px;
+  cursor:pointer;
+  font-size:22px;
+}
+
+.gift-item span{
+  display:block;
+  font-size:11px;
+  margin-top:5px;
+}
+
+.status{
+  position:absolute;
+  top:70px;
+  left:50%;
+  transform:translateX(-50%);
+  background:rgba(0,0,0,.55);
+  padding:7px 14px;
+  border-radius:20px;
+  font-size:12px;
+  display:none;
+}
+
+@media(max-width:450px){
+  .message-input{
+    font-size:13px;
+  }
+
+  .circle-btn{
+    width:44px;
+    height:44px;
+    min-width:44px;
+  }
+
+  .chat{
+    width:82%;
+  }
+}
 </style>
 </head>
 
@@ -147,52 +261,110 @@ video{
 
   <video id="localVideo" autoplay muted playsinline></video>
 
-  <div class="top">
+  <div class="overlay">
 
-    <div class="host">
-      <div class="avatar">J</div>
-      <div class="hostName">JoyLive</div>
-      <button class="follow" onclick="followHost()">متابعة</button>
+    <div class="top">
+
+      <div class="host">
+
+        <div class="avatar">J</div>
+
+        <div class="host-info">
+          <div class="host-name">JoyLive</div>
+        </div>
+
+        <button class="follow" onclick="followHost()">
+          متابعة
+        </button>
+
+      </div>
+
+      <div class="viewers">
+        👁️ <span id="viewerCount">1</span>
+      </div>
+
     </div>
 
-    <div class="stats">
-      👁 <span id="viewers">1</span>
+    <div id="status" class="status"></div>
+
+    <div id="chat" class="chat">
+
+      <div class="message">
+        👋 مرحباً بكم في JoyLive
+      </div>
+
+      <div class="message">
+        ❤️ استمتعوا بالبث المباشر
+      </div>
+
+    </div>
+
+    <div class="gift-panel" id="giftPanel">
+
+      <h3>🎁 الهدايا</h3>
+
+      <div class="gifts">
+
+        <button class="gift-item" onclick="sendGift('🌹 وردة')">
+          🌹
+          <span>وردة</span>
+        </button>
+
+        <button class="gift-item" onclick="sendGift('❤️ قلب')">
+          ❤️
+          <span>قلب</span>
+        </button>
+
+        <button class="gift-item" onclick="sendGift('💎 ألماسة')">
+          💎
+          <span>ألماسة</span>
+        </button>
+
+        <button class="gift-item" onclick="sendGift('🚀 صاروخ')">
+          🚀
+          <span>صاروخ</span>
+        </button>
+
+      </div>
+
+    </div>
+
+    <div class="bottom">
+
+      <input
+        id="messageInput"
+        class="message-input"
+        type="text"
+        placeholder="اكتب تعليقاً..."
+        onkeydown="handleEnter(event)"
+      >
+
+      <button class="circle-btn" onclick="sendMessage()">
+        💬
+      </button>
+
+      <button class="circle-btn gift-btn" onclick="toggleGifts()">
+        🎁
+      </button>
+
+      <button class="circle-btn" onclick="toggleCamera()">
+        📷
+      </button>
+
+      <button class="circle-btn" onclick="stopLive()">
+        ⛔
+      </button>
+
     </div>
 
   </div>
 
-  <div class="chat" id="chat">
+  <div id="startScreen" class="start-screen">
 
-    <div class="msg">👋 مرحباً بكم في JoyLive</div>
+    <button class="start-button" onclick="startLive()">
+      🔴 ابدأ البث المباشر
+    </button>
 
-    <div class="msg">
-      ❤️ أهلاً بالجميع في البث
-    </div>
-
-  </div>
-
-  <div class="bottom">
-
-    <input
-      id="message"
-      class="input"
-      placeholder="اكتب تعليقاً..."
-      onkeydown="sendEnter(event)"
-    >
-
-    <button class="btn" onclick="sendMessage()">💬</button>
-
-    <!-- زر الهدايا محفوظ -->
-    <button class="btn gift" onclick="openGifts()">🎁</button>
-
-    <button class="btn" onclick="toggleCamera()">📷</button>
-
-    <button class="btn" onclick="stopLive()">⛔</button>
-
-  </div>
-
-  <div id="startScreen" class="start">
-    <button onclick="startLive()">🔴 ابدأ البث المباشر</button>
   </div>
 
 </div>
@@ -200,29 +372,42 @@ video{
 <script>
 
 let stream = null;
-let cameraOn = true;
+let cameraEnabled = true;
+
+const video = document.getElementById("localVideo");
+const startScreen = document.getElementById("startScreen");
+const chat = document.getElementById("chat");
+const statusBox = document.getElementById("status");
+const giftPanel = document.getElementById("giftPanel");
 
 async function startLive(){
 
   try{
 
     stream = await navigator.mediaDevices.getUserMedia({
-      video:true,
+      video:{
+        facingMode:"user",
+        width:{ideal:1280},
+        height:{ideal:720}
+      },
       audio:true
     });
 
-    document.getElementById("localVideo").srcObject = stream;
+    video.srcObject = stream;
 
-    document.getElementById("startScreen")
-      .classList.add("hidden");
+    startScreen.classList.add("hidden");
 
-    addMessage("🎥 بدأ البث المباشر");
+    showStatus("🎥 البث بدأ");
+
+    addMessage("🔴 بدأ المضيف البث المباشر");
 
   }catch(error){
 
+    console.error(error);
+
     alert(
-      "لم يتم السماح بالكاميرا والميكروفون. " +
-      "تأكد من إعطاء الموقع صلاحية الكاميرا والميكروفون."
+      "لم نستطع تشغيل الكاميرا والميكروفون.\n\n" +
+      "تأكد من السماح للموقع باستخدام الكاميرا والميكروفون."
     );
 
   }
@@ -233,54 +418,70 @@ function stopLive(){
 
   if(stream){
 
-    stream.getTracks().forEach(track=>{
+    stream.getTracks().forEach(function(track){
       track.stop();
     });
 
-    stream=null;
+    stream = null;
   }
 
-  document.getElementById("startScreen")
-    .classList.remove("hidden");
+  video.srcObject = null;
 
-  addMessage("⛔ تم إيقاف البث");
+  startScreen.classList.remove("hidden");
+
+  showStatus("⛔ تم إيقاف البث");
+
+  addMessage("⛔ تم إيقاف البث المباشر");
 
 }
 
 function toggleCamera(){
 
-  if(!stream) return;
+  if(!stream){
 
-  const track = stream.getVideoTracks()[0];
+    alert("ابدأ البث أولاً.");
 
-  cameraOn = !cameraOn;
+    return;
+  }
 
-  track.enabled = cameraOn;
+  const videoTrack = stream.getVideoTracks()[0];
 
-  addMessage(
-    cameraOn
-    ? "📷 تم تشغيل الكاميرا"
-    : "📷 تم إيقاف الكاميرا"
+  if(!videoTrack){
+
+    return;
+  }
+
+  cameraEnabled = !cameraEnabled;
+
+  videoTrack.enabled = cameraEnabled;
+
+  showStatus(
+    cameraEnabled
+    ? "📷 الكاميرا تعمل"
+    : "📷 الكاميرا متوقفة"
   );
 
 }
 
 function sendMessage(){
 
-  const input=document.getElementById("message");
-  const text=input.value.trim();
+  const input = document.getElementById("messageInput");
 
-  if(!text)return;
+  const text = input.value.trim();
 
-  addMessage("💬 أنت: "+text);
+  if(text === ""){
+    return;
+  }
 
-  input.value="";
+  addMessage("💬 أنت: " + text);
+
+  input.value = "";
 
 }
 
-function sendEnter(event){
+function handleEnter(event){
 
-  if(event.key==="Enter"){
+  if(event.key === "Enter"){
     sendMessage();
   }
 
@@ -288,51 +489,81 @@ function sendEnter(event){
 
 function addMessage(text){
 
-  const chat=document.getElementById("chat");
+  const message = document.createElement("div");
 
-  const msg=document.createElement("div");
+  message.className = "message";
 
-  msg.className="msg";
+  message.textContent = text;
 
-  msg.textContent=text;
+  chat.appendChild(message);
 
-  chat.appendChild(msg);
+  while(chat.children.length > 12){
+    chat.removeChild(chat.firstChild);
+  }
 
-  chat.scrollTop=chat.scrollHeight;
+  chat.scrollTop = chat.scrollHeight;
 
 }
 
 function followHost(){
 
-  addMessage("❤️ تمت المتابعة");
+  showStatus("❤️ تمت المتابعة");
+
+  addMessage("❤️ تمت متابعة المضيف");
 
 }
 
-function openGifts(){
+function toggleGifts(){
 
-  /*
-    الهدايا الموجودة في JoyLive تبقى كما هي.
-    سنربط هذا الزر بصفحة/نظام الهدايا الحالي
-    في الخطوة التالية.
-  */
-
-  addMessage("🎁 افتح الهدايا لإرسال هدية للمضيف");
+  if(giftPanel.style.display === "block"){
+    giftPanel.style.display = "none";
+  }else{
+    giftPanel.style.display = "block";
+  }
 
 }
 
-setInterval(()=>{
+function sendGift(gift){
 
-  const viewers=document.getElementById("viewers");
+  giftPanel.style.display = "none";
 
-  let number=parseInt(viewers.textContent)||1;
+  showStatus("🎁 تم إرسال " + gift);
 
-  number += Math.floor(Math.random()*3);
+  addMessage("🎁 تم إرسال " + gift + " للمضيف");
 
-  viewers.textContent=number;
+}
+
+function showStatus(text){
+
+  statusBox.textContent = text;
+
+  statusBox.style.display = "block";
+
+  setTimeout(function(){
+
+    statusBox.style.display = "none";
+
+  },2000);
+
+}
+
+setInterval(function(){
+
+  const counter = document.getElementById("viewerCount");
+
+  let number = parseInt(counter.textContent) || 1;
+
+  if(number < 999){
+
+    number += Math.floor(Math.random() * 3);
+
+    counter.textContent = number;
+
+  }
 
 },5000);
 
 </script>
 
 </body>
-</html>
+          </html>
