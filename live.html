@@ -35,6 +35,20 @@ html,body{
   background:#111;
 }
 
+#remoteVideo{
+  position:absolute;
+  top:90px;
+  right:10px;
+  width:125px;
+  height:175px;
+  object-fit:cover;
+  background:#222;
+  border:2px solid #fff;
+  border-radius:15px;
+  display:none;
+  z-index:8;
+}
+
 .top{
   position:absolute;
   top:12px;
@@ -43,7 +57,7 @@ html,body{
   display:flex;
   justify-content:space-between;
   align-items:center;
-  z-index:5;
+  z-index:10;
 }
 
 .host{
@@ -84,6 +98,19 @@ html,body{
   border-radius:20px;
 }
 
+.status{
+  position:absolute;
+  top:70px;
+  left:10px;
+  right:10px;
+  z-index:10;
+  text-align:center;
+  background:rgba(0,0,0,.55);
+  padding:8px;
+  border-radius:20px;
+  font-size:13px;
+}
+
 .chat{
   position:absolute;
   right:10px;
@@ -91,7 +118,7 @@ html,body{
   width:78%;
   max-height:35%;
   overflow:hidden;
-  z-index:4;
+  z-index:7;
 }
 
 .message{
@@ -111,7 +138,7 @@ html,body{
   display:flex;
   flex-direction:column;
   gap:10px;
-  z-index:6;
+  z-index:12;
 }
 
 .side button{
@@ -124,8 +151,12 @@ html,body{
   font-size:21px;
 }
 
-.gift{
+.giftBtn{
   background:linear-gradient(135deg,#ffb000,#ff2d75)!important;
+}
+
+.climb{
+  background:linear-gradient(135deg,#ff5a00,#ff2d75)!important;
 }
 
 .bottom{
@@ -136,7 +167,7 @@ html,body{
   display:flex;
   gap:7px;
   align-items:center;
-  z-index:6;
+  z-index:12;
 }
 
 .input{
@@ -181,19 +212,21 @@ html,body{
   font-weight:bold;
 }
 
-.panel{
+.giftPanel{
   position:absolute;
   left:10px;
   right:10px;
-  bottom:70px;
-  z-index:30;
-  background:rgba(20,20,20,.97);
+  bottom:75px;
+  z-index:40;
+  background:rgba(20,20,20,.98);
   border-radius:20px;
   padding:18px;
   display:none;
+  max-height:70vh;
+  overflow:auto;
 }
 
-.panel h3{
+.giftPanel h3{
   text-align:center;
   margin-bottom:15px;
 }
@@ -201,29 +234,111 @@ html,body{
 .gifts{
   display:grid;
   grid-template-columns:repeat(4,1fr);
-  gap:10px;
+  gap:8px;
 }
 
-.gifts button{
-  border:0;
+.giftItem{
+  border:2px solid transparent;
   background:#292929;
   color:#fff;
   border-radius:14px;
-  padding:12px 5px;
-  font-size:23px;
+  padding:10px 5px;
+  font-size:24px;
 }
 
-.gifts span{
+.giftItem.selected{
+  border-color:#ff2d75;
+  background:#3a2030;
+}
+
+.giftItem span{
   display:block;
   font-size:11px;
   margin-top:5px;
+}
+
+.quantityBox{
+  margin-top:15px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+}
+
+.quantityBox button{
+  width:45px;
+  height:45px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:#333;
+  font-size:24px;
+}
+
+#quantity{
+  width:90px;
+  padding:12px;
+  border:0;
+  outline:0;
+  border-radius:12px;
+  text-align:center;
+  font-size:18px;
+  background:#333;
+  color:#fff;
+}
+
+.sendGift{
+  width:100%;
+  margin-top:15px;
+  border:0;
+  border-radius:25px;
+  padding:14px;
+  color:#fff;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  font-size:17px;
+  font-weight:bold;
+}
+
+.request{
+  position:absolute;
+  left:15px;
+  right:15px;
+  bottom:95px;
+  z-index:100;
+  background:rgba(20,20,20,.98);
+  border:1px solid #444;
+  border-radius:20px;
+  padding:20px;
+  display:none;
+  text-align:center;
+}
+
+.request h3{
+  margin-bottom:10px;
+}
+
+.request button{
+  border:0;
+  color:#fff;
+  padding:12px 22px;
+  border-radius:25px;
+  margin:8px 5px;
+  font-weight:bold;
+}
+
+.accept{
+  background:#16a34a;
+}
+
+.reject{
+  background:#dc2626;
 }
 
 .error{
   position:absolute;
   left:10px;
   right:10px;
-  top:75px;
+  top:115px;
   z-index:50;
   background:#8b0000;
   border-radius:15px;
@@ -231,19 +346,6 @@ html,body{
   display:none;
   text-align:center;
   line-height:1.6;
-}
-
-.status{
-  position:absolute;
-  top:70px;
-  left:10px;
-  right:10px;
-  z-index:10;
-  text-align:center;
-  background:rgba(0,0,0,.55);
-  padding:8px;
-  border-radius:20px;
-  font-size:13px;
 }
 
 .hidden{
@@ -257,6 +359,8 @@ html,body{
 <div id="app">
 
 <video id="localVideo" autoplay muted playsinline></video>
+
+<video id="remoteVideo" autoplay playsinline></video>
 
 <div class="top">
 
@@ -296,11 +400,11 @@ html,body{
 
 <div class="side">
 
-  <button class="gift" onclick="openGifts()">
+  <button class="giftBtn" onclick="openGifts()">
     🎁
   </button>
 
-  <button onclick="climbHost()">
+  <button class="climb" onclick="climbHost()">
     🚀
   </button>
 
@@ -333,55 +437,133 @@ html,body{
 
 </div>
 
-<div id="giftPanel" class="panel">
 
-  <h3>🎁 إرسال هدية</h3>
+<!-- =========================
+     GIFT PANEL
+========================= -->
+
+<div id="giftPanel" class="giftPanel">
+
+  <h3>🎁 اختر الهدية</h3>
 
   <div class="gifts">
 
-    <button onclick="sendGift('🌹 وردة')">
+    <button
+      class="giftItem"
+      onclick="selectGift('🌹','وردة')">
       🌹
       <span>وردة</span>
     </button>
 
-    <button onclick="sendGift('❤️ قلب')">
+    <button
+      class="giftItem"
+      onclick="selectGift('❤️','قلب')">
       ❤️
       <span>قلب</span>
     </button>
 
-    <button onclick="sendGift('💎 ألماسة')">
+    <button
+      class="giftItem"
+      onclick="selectGift('💎','ألماسة')">
       💎
       <span>ألماسة</span>
     </button>
 
-    <button onclick="sendGift('🚀 صاروخ')">
+    <button
+      class="giftItem"
+      onclick="selectGift('🚀','صاروخ')">
       🚀
       <span>صاروخ</span>
     </button>
 
-    <button onclick="sendGift('👑 تاج')">
+    <button
+      class="giftItem"
+      onclick="selectGift('👑','تاج')">
       👑
       <span>تاج</span>
     </button>
 
-    <button onclick="sendGift('🎂 كيك')">
+    <button
+      class="giftItem"
+      onclick="selectGift('🎂','كيك')">
       🎂
       <span>كيك</span>
     </button>
 
-    <button onclick="sendGift('💰 ذهب')">
+    <button
+      class="giftItem"
+      onclick="selectGift('💰','ذهب')">
       💰
       <span>ذهب</span>
     </button>
 
-    <button onclick="sendGift('🌟 نجمة')">
+    <button
+      class="giftItem"
+      onclick="selectGift('🌟','نجمة')">
       🌟
       <span>نجمة</span>
     </button>
 
   </div>
 
+  <div class="quantityBox">
+
+    <button onclick="changeQuantity(-1)">
+      −
+    </button>
+
+    <input
+      id="quantity"
+      type="number"
+      min="1"
+      max="600"
+      value="1"
+      onchange="validateQuantity()"
+    >
+
+    <button onclick="changeQuantity(1)">
+      +
+    </button>
+
+  </div>
+
+  <button
+    class="sendGift"
+    onclick="sendSelectedGift()">
+
+    🎁 إرسال الهدية
+
+  </button>
+
 </div>
+
+
+<!-- =========================
+     CLIMB REQUEST
+========================= -->
+
+<div id="climbRequest" class="request">
+
+  <h3>🚀 طلب الصعود مع المضيف</h3>
+
+  <p id="requestText">
+    أحد المستخدمين يريد الصعود معك في البث
+  </p>
+
+  <button
+    class="accept"
+    onclick="acceptClimb()">
+    ✅ قبول
+  </button>
+
+  <button
+    class="reject"
+    onclick="rejectClimb()">
+    ❌ رفض
+  </button>
+
+</div>
+
 
 <div id="startScreen" class="start">
 
@@ -393,10 +575,11 @@ html,body{
 
 </div>
 
+
 <script>
 
 /* =========================
-   JOYLIVE WEBRTC
+   JOYLIVE CONNECTION
 ========================= */
 
 const SIGNALING_SERVER =
@@ -406,19 +589,24 @@ let socket = null;
 let stream = null;
 let peer = null;
 
+let cameraOn = true;
+let microphoneOn = true;
+
+let selectedGiftEmoji = "";
+let selectedGiftName = "";
+
 let roomId =
   new URLSearchParams(location.search).get("room")
   || "joylive-room-1";
 
-let cameraOn = true;
-let microphoneOn = true;
-
 const rtcConfig = {
-  iceServers: [
+
+  iceServers:[
     {
-      urls: "stun:stun.l.google.com:19302"
+      urls:"stun:stun.l.google.com:19302"
     }
   ]
+
 };
 
 
@@ -430,18 +618,11 @@ async function startLive(){
 
   hideError();
 
-  if(!window.isSecureContext){
-
-    showError(
-      "⚠️ يجب فتح الصفحة عبر HTTPS."
-    );
-
-    return;
-  }
-
   try{
 
-    setStatus("⏳ جاري تشغيل الكاميرا...");
+    setStatus(
+      "⏳ جاري تشغيل الكاميرا..."
+    );
 
     stream =
       await navigator.mediaDevices.getUserMedia({
@@ -487,8 +668,6 @@ async function startLive(){
       error.message
     );
 
-    setStatus("🔴 فشل تشغيل الكاميرا");
-
   }
 
 }
@@ -500,78 +679,70 @@ async function startLive(){
 
 function connectSocket(){
 
-  setStatus("⏳ جاري الاتصال بسيرفر JoyLive...");
+  setStatus(
+    "⏳ الاتصال بسيرفر JoyLive..."
+  );
 
-  try{
-
-    socket =
-      new WebSocket(SIGNALING_SERVER);
-
-    socket.onopen = function(){
-
-      setStatus("🟢 متصل بسيرفر JoyLive");
-
-      socket.send(JSON.stringify({
-        type:"join",
-        room:roomId
-      }));
-
-      addMessage(
-        "🟢 تم الاتصال بسيرفر البث"
-      );
-
-    };
-
-    socket.onmessage =
-      async function(event){
-
-        try{
-
-          const message =
-            JSON.parse(event.data);
-
-          await handleSignal(message);
-
-        }
-
-        catch(error){
-
-          console.error(
-            "Signal error:",
-            error
-          );
-
-        }
-
-      };
-
-    socket.onerror = function(){
-
-      setStatus(
-        "🔴 خطأ في اتصال السيرفر"
-      );
-
-    };
-
-    socket.onclose = function(){
-
-      setStatus(
-        "⚪ تم قطع اتصال السيرفر"
-      );
-
-    };
-
-  }
-
-  catch(error){
-
-    console.error(error);
-
-    showError(
-      "❌ تعذر الاتصال بسيرفر JoyLive."
+  socket =
+    new WebSocket(
+      SIGNALING_SERVER
     );
 
-  }
+  socket.onopen = function(){
+
+    setStatus(
+      "🟢 متصل بسيرفر JoyLive"
+    );
+
+    socket.send(
+      JSON.stringify({
+
+        type:"join",
+
+        room:roomId
+
+      })
+    );
+
+  };
+
+  socket.onmessage =
+    async function(event){
+
+      try{
+
+        const message =
+          JSON.parse(event.data);
+
+        await handleSignal(
+          message
+        );
+
+      }
+
+      catch(error){
+
+        console.error(error);
+
+      }
+
+    };
+
+  socket.onerror = function(){
+
+    setStatus(
+      "🔴 خطأ في اتصال السيرفر"
+    );
+
+  };
+
+  socket.onclose = function(){
+
+    setStatus(
+      "⚪ تم قطع الاتصال"
+    );
+
+  };
 
 }
 
@@ -584,7 +755,38 @@ async function handleSignal(message){
 
   if(message.type === "user-joined"){
 
+    addMessage(
+      "👤 دخل مستخدم جديد"
+    );
+
+    return;
+  }
+
+  if(message.type === "climb-request"){
+
+    showClimbRequest(
+      message.user || "عضو"
+    );
+
+    return;
+  }
+
+  if(message.type === "climb-accepted"){
+
+    addMessage(
+      "✅ تم قبول طلب الصعود"
+    );
+
     await createOffer();
+
+    return;
+  }
+
+  if(message.type === "climb-rejected"){
+
+    addMessage(
+      "❌ تم رفض طلب الصعود"
+    );
 
     return;
   }
@@ -629,10 +831,7 @@ async function handleSignal(message){
 
       catch(error){
 
-        console.error(
-          "ICE error:",
-          error
-        );
+        console.error(error);
 
       }
 
@@ -641,28 +840,23 @@ async function handleSignal(message){
     return;
   }
 
-  if(message.type === "chat"){
-
-    addMessage(
-      "💬 " + message.text
-    );
-
-    return;
-  }
-
   if(message.type === "gift"){
 
     addMessage(
-      "🎁 " + message.gift
+      "🎁 " +
+      message.gift +
+      " × " +
+      message.quantity
     );
 
     return;
   }
 
-  if(message.type === "user-left"){
+  if(message.type === "chat"){
 
     addMessage(
-      "👤 غادر أحد المستخدمين البث"
+      "💬 " +
+      message.text
     );
 
     return;
@@ -672,7 +866,303 @@ async function handleSignal(message){
 
 
 /* =========================
-   CREATE PEER
+   GIFT SELECT
+========================= */
+
+function selectGift(emoji,name){
+
+  selectedGiftEmoji =
+    emoji;
+
+  selectedGiftName =
+    name;
+
+  document
+    .querySelectorAll(".giftItem")
+    .forEach(button=>{
+      button.classList.remove(
+        "selected"
+      );
+    });
+
+  event.currentTarget
+    .classList.add(
+      "selected"
+    );
+
+  addMessage(
+    "🎁 اخترت " +
+    emoji +
+    " " +
+    name
+  );
+
+}
+
+
+/* =========================
+   QUANTITY
+========================= */
+
+function changeQuantity(amount){
+
+  const input =
+    document.getElementById(
+      "quantity"
+    );
+
+  let value =
+    parseInt(input.value) || 1;
+
+  value += amount;
+
+  if(value < 1){
+    value = 1;
+  }
+
+  if(value > 600){
+    value = 600;
+  }
+
+  input.value =
+    value;
+
+}
+
+
+function validateQuantity(){
+
+  const input =
+    document.getElementById(
+      "quantity"
+    );
+
+  let value =
+    parseInt(input.value) || 1;
+
+  if(value < 1){
+    value = 1;
+  }
+
+  if(value > 600){
+    value = 600;
+  }
+
+  input.value =
+    value;
+
+}
+
+
+/* =========================
+   SEND GIFT
+========================= */
+
+function sendSelectedGift(){
+
+  if(!selectedGiftName){
+
+    showError(
+      "🎁 اختر هدية أولاً."
+    );
+
+    return;
+
+  }
+
+  const quantity =
+    Math.min(
+      600,
+      Math.max(
+        1,
+        parseInt(
+          document.getElementById(
+            "quantity"
+          ).value
+        ) || 1
+      )
+    );
+
+  const giftText =
+    selectedGiftEmoji +
+    " " +
+    selectedGiftName;
+
+  addMessage(
+    "🎁 تم إرسال " +
+    giftText +
+    " × " +
+    quantity
+  );
+
+  if(
+    socket &&
+    socket.readyState ===
+    WebSocket.OPEN
+  ){
+
+    socket.send(
+      JSON.stringify({
+
+        type:"gift",
+
+        gift:giftText,
+
+        quantity:quantity
+
+      })
+    );
+
+  }
+
+  document
+    .getElementById(
+      "giftPanel"
+    )
+    .style.display =
+      "none";
+
+}
+
+
+/* =========================
+   OPEN GIFTS
+========================= */
+
+function openGifts(){
+
+  const panel =
+    document.getElementById(
+      "giftPanel"
+    );
+
+  panel.style.display =
+    panel.style.display === "block"
+      ? "none"
+      : "block";
+
+}
+
+
+/* =========================
+   CLIMB
+========================= */
+
+function climbHost(){
+
+  if(
+    !socket ||
+    socket.readyState !==
+    WebSocket.OPEN
+  ){
+
+    showError(
+      "اتصل بالبث أولاً."
+    );
+
+    return;
+
+  }
+
+  socket.send(
+    JSON.stringify({
+
+      type:"climb-request",
+
+      user:"عضو JoyLive"
+
+    })
+  );
+
+  addMessage(
+    "🚀 تم إرسال طلب الصعود للمضيف"
+  );
+
+}
+
+
+/* =========================
+   CLIMB REQUEST
+========================= */
+
+function showClimbRequest(user){
+
+  document
+    .getElementById(
+      "requestText"
+    )
+    .textContent =
+      user +
+      " يريد الصعود معك في البث";
+
+  document
+    .getElementById(
+      "climbRequest"
+    )
+    .style.display =
+      "block";
+
+}
+
+
+function acceptClimb(){
+
+  document
+    .getElementById(
+      "climbRequest"
+    )
+    .style.display =
+      "none";
+
+  if(
+    socket &&
+    socket.readyState ===
+    WebSocket.OPEN
+  ){
+
+    socket.send(
+      JSON.stringify({
+
+        type:"climb-accepted"
+
+      })
+    );
+
+  }
+
+}
+
+
+function rejectClimb(){
+
+  document
+    .getElementById(
+      "climbRequest"
+    )
+    .style.display =
+      "none";
+
+  if(
+    socket &&
+    socket.readyState ===
+    WebSocket.OPEN
+  ){
+
+    socket.send(
+      JSON.stringify({
+
+        type:"climb-rejected"
+
+      })
+    );
+
+  }
+
+}
+
+
+/* =========================
+   PEER
 ========================= */
 
 function createPeer(){
@@ -690,7 +1180,7 @@ function createPeer(){
 
     stream
       .getTracks()
-      .forEach(track => {
+      .forEach(track=>{
 
         peer.addTrack(
           track,
@@ -707,13 +1197,18 @@ function createPeer(){
       if(
         event.candidate &&
         socket &&
-        socket.readyState === WebSocket.OPEN
+        socket.readyState ===
+        WebSocket.OPEN
       ){
 
         socket.send(
           JSON.stringify({
+
             type:"candidate",
-            candidate:event.candidate
+
+            candidate:
+              event.candidate
+
           })
         );
 
@@ -721,32 +1216,21 @@ function createPeer(){
 
     };
 
-  peer.onconnectionstatechange =
-    function(){
+  peer.ontrack =
+    function(event){
 
-      if(!peer){
-        return;
-      }
-
-      const state =
-        peer.connectionState;
-
-      if(state === "connected"){
-
-        setStatus(
-          "🟢 بث WebRTC متصل"
+      const video =
+        document.getElementById(
+          "remoteVideo"
         );
 
-      }
+      if(event.streams[0]){
 
-      if(
-        state === "failed" ||
-        state === "disconnected"
-      ){
+        video.srcObject =
+          event.streams[0];
 
-        setStatus(
-          "🔴 اتصال WebRTC غير مستقر"
-        );
+        video.style.display =
+          "block";
 
       }
 
@@ -763,35 +1247,25 @@ function createPeer(){
 
 async function createOffer(){
 
-  try{
+  const connection =
+    createPeer();
 
-    const connection =
-      createPeer();
+  const offer =
+    await connection.createOffer();
 
-    const offer =
-      await connection.createOffer();
+  await connection.setLocalDescription(
+    offer
+  );
 
-    await connection.setLocalDescription(
-      offer
-    );
+  socket.send(
+    JSON.stringify({
 
-    socket.send(
-      JSON.stringify({
-        type:"offer",
-        offer:offer
-      })
-    );
+      type:"offer",
 
-  }
+      offer:offer
 
-  catch(error){
-
-    console.error(
-      "Offer error:",
-      error
-    );
-
-  }
+    })
+  );
 
 }
 
@@ -802,131 +1276,30 @@ async function createOffer(){
 
 async function createAnswer(offer){
 
-  try{
+  const connection =
+    createPeer();
 
-    const connection =
-      createPeer();
-
-    await connection.setRemoteDescription(
-      new RTCSessionDescription(
-        offer
-      )
-    );
-
-    const answer =
-      await connection.createAnswer();
-
-    await connection.setLocalDescription(
-      answer
-    );
-
-    socket.send(
-      JSON.stringify({
-        type:"answer",
-        answer:answer
-      })
-    );
-
-  }
-
-  catch(error){
-
-    console.error(
-      "Answer error:",
-      error
-    );
-
-  }
-
-}
-
-
-/* =========================
-   STOP
-========================= */
-
-function stopLive(){
-
-  if(stream){
-
-    stream
-      .getTracks()
-      .forEach(track => {
-        track.stop();
-      });
-
-    stream = null;
-
-  }
-
-  if(peer){
-
-    peer.close();
-
-    peer = null;
-
-  }
-
-  if(socket){
-
-    socket.close();
-
-    socket = null;
-
-  }
-
-  document
-    .getElementById("localVideo")
-    .srcObject = null;
-
-  document
-    .getElementById("startScreen")
-    .classList.remove("hidden");
-
-  setStatus(
-    "⚪ تم إيقاف البث"
+  await connection.setRemoteDescription(
+    new RTCSessionDescription(
+      offer
+    )
   );
 
-  addMessage(
-    "⛔ تم إيقاف البث"
+  const answer =
+    await connection.createAnswer();
+
+  await connection.setLocalDescription(
+    answer
   );
 
-}
+  socket.send(
+    JSON.stringify({
 
+      type:"answer",
 
-/* =========================
-   CAMERA
-========================= */
+      answer:answer
 
-function toggleCamera(){
-
-  if(!stream){
-
-    showError(
-      "ابدأ البث أولاً."
-    );
-
-    return;
-
-  }
-
-  const track =
-    stream.getVideoTracks()[0];
-
-  if(!track){
-    return;
-  }
-
-  cameraOn =
-    !cameraOn;
-
-  track.enabled =
-    cameraOn;
-
-  addMessage(
-    cameraOn
-      ? "📷 تم تشغيل الكاميرا"
-      : "📷 تم إيقاف الكاميرا"
+    })
   );
 
 }
@@ -963,8 +1336,110 @@ function requestMic(){
 
   addMessage(
     microphoneOn
-      ? "🎤 تم تشغيل المايك"
-      : "🔇 تم كتم المايك"
+      ? "🎤 تم تشغيل الميكروفون"
+      : "🔇 تم كتم الميكروفون"
+  );
+
+}
+
+
+/* =========================
+   CAMERA
+========================= */
+
+function toggleCamera(){
+
+  if(!stream){
+
+    showError(
+      "ابدأ البث أولاً."
+    );
+
+    return;
+
+  }
+
+  const track =
+    stream.getVideoTracks()[0];
+
+  if(!track){
+    return;
+  }
+
+  cameraOn =
+    !cameraOn;
+
+  track.enabled =
+    cameraOn;
+
+}
+
+
+/* =========================
+   STOP
+========================= */
+
+function stopLive(){
+
+  if(stream){
+
+    stream
+      .getTracks()
+      .forEach(track=>{
+        track.stop();
+      });
+
+    stream = null;
+
+  }
+
+  if(peer){
+
+    peer.close();
+
+    peer = null;
+
+  }
+
+  if(socket){
+
+    socket.close();
+
+    socket = null;
+
+  }
+
+  document
+    .getElementById(
+      "localVideo"
+    )
+    .srcObject =
+      null;
+
+  document
+    .getElementById(
+      "remoteVideo"
+    )
+    .srcObject =
+      null;
+
+  document
+    .getElementById(
+      "remoteVideo"
+    )
+    .style.display =
+      "none";
+
+  document
+    .getElementById(
+      "startScreen"
+    )
+    .classList.remove(
+      "hidden"
+    );
+
+  setStatus(
+    "⚪ تم إيقاف البث"
   );
 
 }
@@ -977,7 +1452,9 @@ function requestMic(){
 function sendMessage(){
 
   const input =
-    document.getElementById("message");
+    document.getElementById(
+      "message"
+    );
 
   const text =
     input.value.trim();
@@ -987,18 +1464,23 @@ function sendMessage(){
   }
 
   addMessage(
-    "💬 أنت: " + text
+    "💬 أنت: " +
+    text
   );
 
   if(
     socket &&
-    socket.readyState === WebSocket.OPEN
+    socket.readyState ===
+    WebSocket.OPEN
   ){
 
     socket.send(
       JSON.stringify({
+
         type:"chat",
+
         text:text
+
       })
     );
 
@@ -1023,10 +1505,14 @@ function enterMessage(event){
 function addMessage(text){
 
   const chat =
-    document.getElementById("chat");
+    document.getElementById(
+      "chat"
+    );
 
   const item =
-    document.createElement("div");
+    document.createElement(
+      "div"
+    );
 
   item.className =
     "message";
@@ -1048,63 +1534,8 @@ function addMessage(text){
 
 
 /* =========================
-   GIFTS
+   FOLLOW
 ========================= */
-
-function openGifts(){
-
-  const panel =
-    document.getElementById("giftPanel");
-
-  panel.style.display =
-    panel.style.display === "block"
-      ? "none"
-      : "block";
-
-}
-
-
-function sendGift(gift){
-
-  document
-    .getElementById("giftPanel")
-    .style.display = "none";
-
-  addMessage(
-    "🎁 تم إرسال " +
-    gift +
-    " للمضيف"
-  );
-
-  if(
-    socket &&
-    socket.readyState === WebSocket.OPEN
-  ){
-
-    socket.send(
-      JSON.stringify({
-        type:"gift",
-        gift:gift
-      })
-    );
-
-  }
-
-}
-
-
-/* =========================
-   OTHER
-========================= */
-
-function climbHost(){
-
-  addMessage(
-    "🚀 تم إرسال طلب الصعود مع المضيف"
-  );
-
-}
-
 
 function followHost(){
 
@@ -1114,6 +1545,10 @@ function followHost(){
 
 }
 
+
+/* =========================
+   ERROR / STATUS
+========================= */
 
 function showError(text){
 
@@ -1134,9 +1569,11 @@ function showError(text){
 function hideError(){
 
   document
-    .getElementById("errorBox")
+    .getElementById(
+      "errorBox"
+    )
     .style.display =
-    "none";
+      "none";
 
 }
 
@@ -1144,9 +1581,11 @@ function hideError(){
 function setStatus(text){
 
   document
-    .getElementById("status")
+    .getElementById(
+      "status"
+    )
     .textContent =
-    text;
+      text;
 
 }
 
@@ -1158,7 +1597,9 @@ function setStatus(text){
 setInterval(function(){
 
   const element =
-    document.getElementById("viewers");
+    document.getElementById(
+      "viewers"
+    );
 
   let number =
     parseInt(
@@ -1169,7 +1610,7 @@ setInterval(function(){
 
     number +=
       Math.floor(
-        Math.random() * 3
+        Math.random()*3
       );
 
     element.textContent =
