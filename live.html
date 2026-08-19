@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>JoyLive - Live</title>
 
 <style>
@@ -233,6 +233,19 @@ html,body{
   line-height:1.6;
 }
 
+.status{
+  position:absolute;
+  top:70px;
+  left:10px;
+  right:10px;
+  z-index:10;
+  text-align:center;
+  background:rgba(0,0,0,.55);
+  padding:8px;
+  border-radius:20px;
+  font-size:13px;
+}
+
 .hidden{
   display:none!important;
 }
@@ -267,16 +280,16 @@ html,body{
 
 </div>
 
+<div id="status" class="status">
+  ⚪ غير متصل
+</div>
+
 <div id="errorBox" class="error"></div>
 
 <div id="chat" class="chat">
 
   <div class="message">
     👋 مرحباً بكم في JoyLive
-  </div>
-
-  <div class="message">
-    ❤️ استمتعوا بالبث المباشر
   </div>
 
 </div>
@@ -382,9 +395,31 @@ html,body{
 
 <script>
 
+/* =========================
+   JOYLIVE WEBRTC
+========================= */
+
+const SIGNALING_SERVER =
+  "wss://joylive-webrtc.onrender.com";
+
+let socket = null;
 let stream = null;
+let peer = null;
+
+let roomId =
+  new URLSearchParams(location.search).get("room")
+  || "joylive-room-1";
+
 let cameraOn = true;
 let microphoneOn = true;
+
+const rtcConfig = {
+  iceServers: [
+    {
+      urls: "stun:stun.l.google.com:19302"
+    }
+  ]
+};
 
 
 /* =========================
@@ -398,27 +433,7 @@ async function startLive(){
   if(!window.isSecureContext){
 
     showError(
-      "⚠️ الصفحة ليست في اتصال آمن HTTPS.<br><br>" +
-      "افتح رابط GitHub Pages الذي يبدأ بـ https://"
-    );
-
-    return;
-  }
-
-  if(!navigator.mediaDevices){
-
-    showError(
-      "⚠️ المتصفح لا يدعم الوصول إلى الكاميرا والميكروفون.<br><br>" +
-      "جرّب Google Chrome."
-    );
-
-    return;
-  }
-
-  if(!navigator.mediaDevices.getUserMedia){
-
-    showError(
-      "⚠️ getUserMedia غير متوفر في هذا المتصفح."
+      "⚠️ يجب فتح الصفحة عبر HTTPS."
     );
 
     return;
@@ -426,9 +441,7 @@ async function startLive(){
 
   try{
 
-    showError(
-      "⏳ جاري طلب صلاحية الكاميرا والميكروفون..."
-    );
+    setStatus("⏳ جاري تشغيل الكاميرا...");
 
     stream =
       await navigator.mediaDevices.getUserMedia({
@@ -447,22 +460,19 @@ async function startLive(){
 
       });
 
-    hideError();
+    document
+      .getElementById("localVideo")
+      .srcObject = stream;
 
-    const video =
-      document.getElementById("localVideo");
-
-    video.srcObject = stream;
-
-    await video.play();
+    await document
+      .getElementById("localVideo")
+      .play();
 
     document
       .getElementById("startScreen")
       .classList.add("hidden");
 
-    addMessage(
-      "🔴 بدأ البث المباشر"
-    );
+    connectSocket();
 
   }
 
@@ -470,57 +480,361 @@ async function startLive(){
 
     console.error(error);
 
-    let message =
-      "❌ فشل تشغيل الكاميرا والميكروفون.<br><br>";
+    showError(
+      "❌ تعذر تشغيل الكاميرا أو الميكروفون.<br><br>" +
+      error.name +
+      "<br>" +
+      error.message
+    );
 
-    if(error.name === "NotAllowedError"){
+    setStatus("🔴 فشل تشغيل الكاميرا");
 
-      message +=
-        "تم رفض صلاحية الكاميرا أو الميكروفون.<br>" +
-        "اسمح للمتصفح باستخدامهما ثم أعد المحاولة.";
+  }
+
+}
+
+
+/* =========================
+   WEBSOCKET
+========================= */
+
+function connectSocket(){
+
+  setStatus("⏳ جاري الاتصال بسيرفر JoyLive...");
+
+  try{
+
+    socket =
+      new WebSocket(SIGNALING_SERVER);
+
+    socket.onopen = function(){
+
+      setStatus("🟢 متصل بسيرفر JoyLive");
+
+      socket.send(JSON.stringify({
+        type:"join",
+        room:roomId
+      }));
+
+      addMessage(
+        "🟢 تم الاتصال بسيرفر البث"
+      );
+
+    };
+
+    socket.onmessage =
+      async function(event){
+
+        try{
+
+          const message =
+            JSON.parse(event.data);
+
+          await handleSignal(message);
+
+        }
+
+        catch(error){
+
+          console.error(
+            "Signal error:",
+            error
+          );
+
+        }
+
+      };
+
+    socket.onerror = function(){
+
+      setStatus(
+        "🔴 خطأ في اتصال السيرفر"
+      );
+
+    };
+
+    socket.onclose = function(){
+
+      setStatus(
+        "⚪ تم قطع اتصال السيرفر"
+      );
+
+    };
+
+  }
+
+  catch(error){
+
+    console.error(error);
+
+    showError(
+      "❌ تعذر الاتصال بسيرفر JoyLive."
+    );
+
+  }
+
+}
+
+
+/* =========================
+   SIGNAL HANDLER
+========================= */
+
+async function handleSignal(message){
+
+  if(message.type === "user-joined"){
+
+    await createOffer();
+
+    return;
+  }
+
+  if(message.type === "offer"){
+
+    await createAnswer(
+      message.offer
+    );
+
+    return;
+  }
+
+  if(message.type === "answer"){
+
+    if(peer){
+
+      await peer.setRemoteDescription(
+        new RTCSessionDescription(
+          message.answer
+        )
+      );
 
     }
 
-    else if(error.name === "NotFoundError"){
+    return;
+  }
 
-      message +=
-        "لم يتم العثور على كاميرا أو ميكروفون.";
+  if(message.type === "candidate"){
 
-    }
+    if(peer && message.candidate){
 
-    else if(error.name === "NotReadableError"){
+      try{
 
-      message +=
-        "الكاميرا أو الميكروفون مستخدم من تطبيق آخر.";
+        await peer.addIceCandidate(
+          new RTCIceCandidate(
+            message.candidate
+          )
+        );
 
-    }
+      }
 
-    else if(error.name === "SecurityError"){
+      catch(error){
 
-      message +=
-        "المتصفح منع الوصول لأسباب أمنية.";
+        console.error(
+          "ICE error:",
+          error
+        );
 
-    }
-
-    else if(error.name === "AbortError"){
-
-      message +=
-        "تم إلغاء تشغيل الكاميرا.";
-
-    }
-
-    else{
-
-      message +=
-        "نوع الخطأ: " +
-        error.name +
-        "<br><br>" +
-        "التفاصيل: " +
-        error.message;
+      }
 
     }
 
-    showError(message);
+    return;
+  }
+
+  if(message.type === "chat"){
+
+    addMessage(
+      "💬 " + message.text
+    );
+
+    return;
+  }
+
+  if(message.type === "gift"){
+
+    addMessage(
+      "🎁 " + message.gift
+    );
+
+    return;
+  }
+
+  if(message.type === "user-left"){
+
+    addMessage(
+      "👤 غادر أحد المستخدمين البث"
+    );
+
+    return;
+  }
+
+}
+
+
+/* =========================
+   CREATE PEER
+========================= */
+
+function createPeer(){
+
+  if(peer){
+    return peer;
+  }
+
+  peer =
+    new RTCPeerConnection(
+      rtcConfig
+    );
+
+  if(stream){
+
+    stream
+      .getTracks()
+      .forEach(track => {
+
+        peer.addTrack(
+          track,
+          stream
+        );
+
+      });
+
+  }
+
+  peer.onicecandidate =
+    function(event){
+
+      if(
+        event.candidate &&
+        socket &&
+        socket.readyState === WebSocket.OPEN
+      ){
+
+        socket.send(
+          JSON.stringify({
+            type:"candidate",
+            candidate:event.candidate
+          })
+        );
+
+      }
+
+    };
+
+  peer.onconnectionstatechange =
+    function(){
+
+      if(!peer){
+        return;
+      }
+
+      const state =
+        peer.connectionState;
+
+      if(state === "connected"){
+
+        setStatus(
+          "🟢 بث WebRTC متصل"
+        );
+
+      }
+
+      if(
+        state === "failed" ||
+        state === "disconnected"
+      ){
+
+        setStatus(
+          "🔴 اتصال WebRTC غير مستقر"
+        );
+
+      }
+
+    };
+
+  return peer;
+
+}
+
+
+/* =========================
+   OFFER
+========================= */
+
+async function createOffer(){
+
+  try{
+
+    const connection =
+      createPeer();
+
+    const offer =
+      await connection.createOffer();
+
+    await connection.setLocalDescription(
+      offer
+    );
+
+    socket.send(
+      JSON.stringify({
+        type:"offer",
+        offer:offer
+      })
+    );
+
+  }
+
+  catch(error){
+
+    console.error(
+      "Offer error:",
+      error
+    );
+
+  }
+
+}
+
+
+/* =========================
+   ANSWER
+========================= */
+
+async function createAnswer(offer){
+
+  try{
+
+    const connection =
+      createPeer();
+
+    await connection.setRemoteDescription(
+      new RTCSessionDescription(
+        offer
+      )
+    );
+
+    const answer =
+      await connection.createAnswer();
+
+    await connection.setLocalDescription(
+      answer
+    );
+
+    socket.send(
+      JSON.stringify({
+        type:"answer",
+        answer:answer
+      })
+    );
+
+  }
+
+  catch(error){
+
+    console.error(
+      "Answer error:",
+      error
+    );
 
   }
 
@@ -537,21 +851,41 @@ function stopLive(){
 
     stream
       .getTracks()
-      .forEach(track=>{
+      .forEach(track => {
         track.stop();
       });
 
-    stream=null;
+    stream = null;
+
+  }
+
+  if(peer){
+
+    peer.close();
+
+    peer = null;
+
+  }
+
+  if(socket){
+
+    socket.close();
+
+    socket = null;
 
   }
 
   document
     .getElementById("localVideo")
-    .srcObject=null;
+    .srcObject = null;
 
   document
     .getElementById("startScreen")
     .classList.remove("hidden");
+
+  setStatus(
+    "⚪ تم إيقاف البث"
+  );
 
   addMessage(
     "⛔ تم إيقاف البث"
@@ -573,6 +907,7 @@ function toggleCamera(){
     );
 
     return;
+
   }
 
   const track =
@@ -590,8 +925,8 @@ function toggleCamera(){
 
   addMessage(
     cameraOn
-    ? "📷 تم تشغيل الكاميرا"
-    : "📷 تم إيقاف الكاميرا"
+      ? "📷 تم تشغيل الكاميرا"
+      : "📷 تم إيقاف الكاميرا"
   );
 
 }
@@ -610,25 +945,26 @@ function requestMic(){
     );
 
     return;
+
+  }
+
+  const track =
+    stream.getAudioTracks()[0];
+
+  if(!track){
+    return;
   }
 
   microphoneOn =
     !microphoneOn;
 
-  const track =
-    stream.getAudioTracks()[0];
-
-  if(track){
-
-    track.enabled =
-      microphoneOn;
-
-  }
+  track.enabled =
+    microphoneOn;
 
   addMessage(
     microphoneOn
-    ? "🎤 تم تشغيل المايك"
-    : "🔇 تم كتم المايك"
+      ? "🎤 تم تشغيل المايك"
+      : "🔇 تم كتم المايك"
   );
 
 }
@@ -654,9 +990,24 @@ function sendMessage(){
     "💬 أنت: " + text
   );
 
-  input.value="";
+  if(
+    socket &&
+    socket.readyState === WebSocket.OPEN
+  ){
+
+    socket.send(
+      JSON.stringify({
+        type:"chat",
+        text:text
+      })
+    );
+
+  }
+
+  input.value = "";
 
 }
+
 
 function enterMessage(event){
 
@@ -667,6 +1018,7 @@ function enterMessage(event){
   }
 
 }
+
 
 function addMessage(text){
 
@@ -704,25 +1056,19 @@ function openGifts(){
   const panel =
     document.getElementById("giftPanel");
 
-  if(panel.style.display === "block"){
-
-    panel.style.display =
-      "none";
-
-  }else{
-
-    panel.style.display =
-      "block";
-
-  }
+  panel.style.display =
+    panel.style.display === "block"
+      ? "none"
+      : "block";
 
 }
+
 
 function sendGift(gift){
 
   document
     .getElementById("giftPanel")
-    .style.display="none";
+    .style.display = "none";
 
   addMessage(
     "🎁 تم إرسال " +
@@ -730,11 +1076,25 @@ function sendGift(gift){
     " للمضيف"
   );
 
+  if(
+    socket &&
+    socket.readyState === WebSocket.OPEN
+  ){
+
+    socket.send(
+      JSON.stringify({
+        type:"gift",
+        gift:gift
+      })
+    );
+
+  }
+
 }
 
 
 /* =========================
-   CLIMB
+   OTHER
 ========================= */
 
 function climbHost(){
@@ -746,10 +1106,6 @@ function climbHost(){
 }
 
 
-/* =========================
-   FOLLOW
-========================= */
-
 function followHost(){
 
   addMessage(
@@ -759,14 +1115,12 @@ function followHost(){
 }
 
 
-/* =========================
-   ERROR
-========================= */
-
 function showError(text){
 
   const box =
-    document.getElementById("errorBox");
+    document.getElementById(
+      "errorBox"
+    );
 
   box.innerHTML =
     text;
@@ -776,12 +1130,23 @@ function showError(text){
 
 }
 
+
 function hideError(){
 
   document
     .getElementById("errorBox")
     .style.display =
-      "none";
+    "none";
+
+}
+
+
+function setStatus(text){
+
+  document
+    .getElementById("status")
+    .textContent =
+    text;
 
 }
 
@@ -796,13 +1161,15 @@ setInterval(function(){
     document.getElementById("viewers");
 
   let number =
-    parseInt(element.textContent) || 1;
+    parseInt(
+      element.textContent
+    ) || 1;
 
   if(number < 999){
 
     number +=
       Math.floor(
-        Math.random()*3
+        Math.random() * 3
       );
 
     element.textContent =
@@ -815,4 +1182,4 @@ setInterval(function(){
 </script>
 
 </body>
-      </html>
+</html>
