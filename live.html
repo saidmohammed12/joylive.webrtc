@@ -3,362 +3,238 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JoyLive - البث المباشر</title>
+<title>JoyLive - Live</title>
 
 <style>
 *{
-    box-sizing:border-box;
-    margin:0;
-    padding:0;
-    font-family:Arial,sans-serif;
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+  font-family:Arial,sans-serif;
 }
 
 html,body{
-    width:100%;
-    height:100%;
-    background:#000;
-    color:#fff;
-    overflow:hidden;
+  width:100%;
+  height:100%;
+  background:#000;
+  color:#fff;
+  overflow:hidden;
 }
 
 #app{
-    position:relative;
-    width:100%;
-    height:100vh;
-    background:#111;
+  position:relative;
+  width:100%;
+  height:100vh;
+  background:#111;
 }
 
 #localVideo{
-    position:absolute;
-    width:100%;
-    height:100%;
-    object-fit:cover;
-    background:#111;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  background:#111;
 }
-
-.overlay{
-    position:absolute;
-    inset:0;
-    pointer-events:none;
-}
-
-/* =========================
-   TOP
-========================= */
 
 .top{
-    position:absolute;
-    top:12px;
-    left:10px;
-    right:10px;
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    pointer-events:auto;
+  position:absolute;
+  top:12px;
+  left:10px;
+  right:10px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  z-index:5;
 }
 
 .host{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    background:rgba(0,0,0,.55);
-    padding:6px 9px;
-    border-radius:30px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:rgba(0,0,0,.6);
+  padding:6px 10px;
+  border-radius:30px;
 }
 
 .avatar{
-    width:42px;
-    height:42px;
-    border-radius:50%;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    background:linear-gradient(135deg,#ff2d75,#7b2cff);
-    font-size:18px;
-    font-weight:bold;
-}
-
-.hostInfo{
-    display:flex;
-    flex-direction:column;
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  font-weight:bold;
 }
 
 .hostName{
-    font-size:14px;
-    font-weight:bold;
+  font-weight:bold;
 }
 
 .follow{
-    border:0;
-    background:#ff2d75;
-    color:#fff;
-    border-radius:18px;
-    padding:6px 11px;
-    cursor:pointer;
+  border:0;
+  color:#fff;
+  background:#ff2d75;
+  padding:6px 12px;
+  border-radius:18px;
 }
 
-.viewerBox{
-    background:rgba(0,0,0,.55);
-    padding:9px 13px;
-    border-radius:22px;
-    font-size:14px;
+.viewer{
+  background:rgba(0,0,0,.6);
+  padding:9px 13px;
+  border-radius:20px;
 }
-
-/* =========================
-   CHAT
-========================= */
 
 .chat{
-    position:absolute;
-    right:10px;
-    bottom:170px;
-    width:78%;
-    max-height:35%;
-    overflow:hidden;
-    pointer-events:auto;
+  position:absolute;
+  right:10px;
+  bottom:165px;
+  width:78%;
+  max-height:35%;
+  overflow:hidden;
+  z-index:4;
 }
 
 .message{
-    width:max-content;
-    max-width:95%;
-    background:rgba(0,0,0,.52);
-    padding:8px 12px;
-    border-radius:18px;
-    margin-top:6px;
-    font-size:14px;
+  width:max-content;
+  max-width:95%;
+  background:rgba(0,0,0,.55);
+  padding:8px 12px;
+  border-radius:18px;
+  margin-top:6px;
+  font-size:14px;
 }
 
-/* =========================
-   SIDE BUTTONS
-========================= */
-
-.sideButtons{
-    position:absolute;
-    left:10px;
-    bottom:155px;
-    display:flex;
-    flex-direction:column;
-    gap:10px;
-    pointer-events:auto;
+.side{
+  position:absolute;
+  left:10px;
+  bottom:150px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  z-index:6;
 }
 
-.sideBtn{
-    width:55px;
-    height:55px;
-    border:0;
-    border-radius:50%;
-    color:#fff;
-    background:rgba(0,0,0,.6);
-    font-size:22px;
-    cursor:pointer;
-}
-
-.giftBtn{
-    background:linear-gradient(135deg,#ffb000,#ff2d75);
-}
-
-.climbBtn{
-    background:linear-gradient(135deg,#00c6ff,#7b2cff);
-}
-
-.micBtn{
-    background:linear-gradient(135deg,#00c853,#00897b);
-}
-
-/* =========================
-   BOTTOM
-========================= */
-
-.bottom{
-    position:absolute;
-    bottom:12px;
-    left:10px;
-    right:10px;
-    display:flex;
-    align-items:center;
-    gap:7px;
-    pointer-events:auto;
-}
-
-.messageInput{
-    flex:1;
-    min-width:0;
-    border:0;
-    outline:none;
-    padding:13px 15px;
-    border-radius:25px;
-    background:rgba(0,0,0,.65);
-    color:#fff;
-}
-
-.messageInput::placeholder{
-    color:#ddd;
-}
-
-.circleBtn{
-    width:47px;
-    height:47px;
-    min-width:47px;
-    border:0;
-    border-radius:50%;
-    color:#fff;
-    background:rgba(0,0,0,.65);
-    font-size:20px;
-    cursor:pointer;
-}
-
-/* =========================
-   START
-========================= */
-
-.startScreen{
-    position:absolute;
-    inset:0;
-    z-index:30;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    background:rgba(0,0,0,.75);
-}
-
-.startButton{
-    border:0;
-    color:#fff;
-    font-size:19px;
-    font-weight:bold;
-    padding:17px 32px;
-    border-radius:30px;
-    background:linear-gradient(135deg,#ff2d75,#7b2cff);
-    cursor:pointer;
-}
-
-/* =========================
-   PANELS
-========================= */
-
-.panel{
-    position:absolute;
-    left:10px;
-    right:10px;
-    bottom:75px;
-    z-index:40;
-    background:rgba(20,20,20,.97);
-    border-radius:22px;
-    padding:18px;
-    display:none;
-}
-
-.panel h3{
-    text-align:center;
-    margin-bottom:15px;
-}
-
-.giftGrid{
-    display:grid;
-    grid-template-columns:repeat(4,1fr);
-    gap:10px;
+.side button{
+  width:52px;
+  height:52px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:rgba(0,0,0,.65);
+  font-size:21px;
 }
 
 .gift{
-    border:0;
-    background:#2b2b2b;
-    color:#fff;
-    border-radius:15px;
-    padding:12px 5px;
-    cursor:pointer;
-    font-size:24px;
+  background:linear-gradient(135deg,#ffb000,#ff2d75)!important;
 }
 
-.gift span{
-    display:block;
-    font-size:11px;
-    margin-top:5px;
+.bottom{
+  position:absolute;
+  bottom:12px;
+  left:10px;
+  right:10px;
+  display:flex;
+  gap:7px;
+  align-items:center;
+  z-index:6;
 }
 
-/* =========================
-   CLIMB PANEL
-========================= */
-
-.climbOptions{
-    display:grid;
-    gap:10px;
+.input{
+  flex:1;
+  min-width:0;
+  border:0;
+  outline:0;
+  padding:13px;
+  border-radius:25px;
+  background:rgba(0,0,0,.65);
+  color:#fff;
 }
 
-.climbOption{
-    width:100%;
-    border:0;
-    border-radius:14px;
-    padding:13px;
-    background:#292929;
-    color:#fff;
-    font-size:15px;
-    cursor:pointer;
+.btn{
+  width:47px;
+  height:47px;
+  min-width:47px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:rgba(0,0,0,.65);
+  font-size:20px;
 }
 
-/* =========================
-   MIC PANEL
-========================= */
-
-.micOptions{
-    display:grid;
-    gap:10px;
+.start{
+  position:absolute;
+  inset:0;
+  z-index:20;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:rgba(0,0,0,.78);
 }
 
-.micOption{
-    width:100%;
-    border:0;
-    border-radius:14px;
-    padding:13px;
-    background:#292929;
-    color:#fff;
-    font-size:15px;
-    cursor:pointer;
+.start button{
+  border:0;
+  color:#fff;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  padding:18px 30px;
+  border-radius:30px;
+  font-size:19px;
+  font-weight:bold;
 }
 
-/* =========================
-   STATUS
-========================= */
-
-.status{
-    position:absolute;
-    top:70px;
-    left:50%;
-    transform:translateX(-50%);
-    z-index:50;
-    background:rgba(0,0,0,.65);
-    padding:8px 15px;
-    border-radius:20px;
-    font-size:13px;
-    display:none;
+.panel{
+  position:absolute;
+  left:10px;
+  right:10px;
+  bottom:70px;
+  z-index:30;
+  background:rgba(20,20,20,.97);
+  border-radius:20px;
+  padding:18px;
+  display:none;
 }
 
-/* =========================
-   HIDDEN
-========================= */
+.panel h3{
+  text-align:center;
+  margin-bottom:15px;
+}
+
+.gifts{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+}
+
+.gifts button{
+  border:0;
+  background:#292929;
+  color:#fff;
+  border-radius:14px;
+  padding:12px 5px;
+  font-size:23px;
+}
+
+.gifts span{
+  display:block;
+  font-size:11px;
+  margin-top:5px;
+}
+
+.error{
+  position:absolute;
+  left:10px;
+  right:10px;
+  top:75px;
+  z-index:50;
+  background:#8b0000;
+  border-radius:15px;
+  padding:15px;
+  display:none;
+  text-align:center;
+  line-height:1.6;
+}
 
 .hidden{
-    display:none!important;
-}
-
-@media(max-width:450px){
-
-    .chat{
-        width:82%;
-        bottom:165px;
-    }
-
-    .sideBtn{
-        width:50px;
-        height:50px;
-    }
-
-    .messageInput{
-        font-size:13px;
-    }
-
-    .giftGrid{
-        grid-template-columns:repeat(4,1fr);
-    }
+  display:none!important;
 }
 </style>
 </head>
@@ -369,265 +245,146 @@ html,body{
 
 <video id="localVideo" autoplay muted playsinline></video>
 
-<div class="overlay">
-
-<!-- =========================
-     TOP
-========================= -->
-
 <div class="top">
 
-    <div class="host">
+  <div class="host">
 
-        <div class="avatar">
-            J
-        </div>
+    <div class="avatar">J</div>
 
-        <div class="hostInfo">
-            <div class="hostName">
-                JoyLive
-            </div>
-        </div>
-
-        <button class="follow" onclick="followHost()">
-            متابعة
-        </button>
-
+    <div class="hostName">
+      JoyLive
     </div>
 
-    <div class="viewerBox">
-        👁️ <span id="viewerCount">1</span>
-    </div>
+    <button class="follow" onclick="followHost()">
+      متابعة
+    </button>
+
+  </div>
+
+  <div class="viewer">
+    👁️ <span id="viewers">1</span>
+  </div>
 
 </div>
 
-
-<!-- =========================
-     STATUS
-========================= -->
-
-<div id="status" class="status"></div>
-
-
-<!-- =========================
-     CHAT
-========================= -->
+<div id="errorBox" class="error"></div>
 
 <div id="chat" class="chat">
 
-    <div class="message">
-        👋 مرحباً بكم في JoyLive
-    </div>
+  <div class="message">
+    👋 مرحباً بكم في JoyLive
+  </div>
 
-    <div class="message">
-        ❤️ استمتعوا بالبث المباشر
-    </div>
-
-</div>
-
-
-<!-- =========================
-     SIDE BUTTONS
-========================= -->
-
-<div class="sideButtons">
-
-    <button
-        class="sideBtn giftBtn"
-        onclick="openGiftPanel()">
-        🎁
-    </button>
-
-    <button
-        class="sideBtn climbBtn"
-        onclick="openClimbPanel()">
-        🚀
-    </button>
-
-    <button
-        class="sideBtn micBtn"
-        onclick="openMicPanel()">
-        🎤
-    </button>
+  <div class="message">
+    ❤️ استمتعوا بالبث المباشر
+  </div>
 
 </div>
 
+<div class="side">
 
-<!-- =========================
-     BOTTOM
-========================= -->
+  <button class="gift" onclick="openGifts()">
+    🎁
+  </button>
+
+  <button onclick="climbHost()">
+    🚀
+  </button>
+
+  <button onclick="requestMic()">
+    🎤
+  </button>
+
+</div>
 
 <div class="bottom">
 
-    <input
-        id="messageInput"
-        class="messageInput"
-        placeholder="اكتب تعليقاً..."
-        onkeydown="handleEnter(event)"
-    >
+  <input
+    id="message"
+    class="input"
+    placeholder="اكتب تعليقاً..."
+    onkeydown="enterMessage(event)"
+  >
 
-    <button
-        class="circleBtn"
-        onclick="sendMessage()">
-        💬
-    </button>
+  <button class="btn" onclick="sendMessage()">
+    💬
+  </button>
 
-    <button
-        class="circleBtn"
-        onclick="toggleCamera()">
-        📷
-    </button>
+  <button class="btn" onclick="toggleCamera()">
+    📷
+  </button>
 
-    <button
-        class="circleBtn"
-        onclick="stopLive()">
-        ⛔
-    </button>
+  <button class="btn" onclick="stopLive()">
+    ⛔
+  </button>
 
 </div>
-
-
-<!-- =========================
-     GIFTS
-========================= -->
 
 <div id="giftPanel" class="panel">
 
-    <h3>🎁 إرسال هدية</h3>
+  <h3>🎁 إرسال هدية</h3>
 
-    <div class="giftGrid">
+  <div class="gifts">
 
-        <button class="gift"
-                onclick="sendGift('🌹 وردة')">
-            🌹
-            <span>وردة</span>
-        </button>
-
-        <button class="gift"
-                onclick="sendGift('❤️ قلب')">
-            ❤️
-            <span>قلب</span>
-        </button>
-
-        <button class="gift"
-                onclick="sendGift('💎 ألماسة')">
-            💎
-            <span>ألماسة</span>
-        </button>
-
-        <button class="gift"
-                onclick="sendGift('🚀 صاروخ')">
-            🚀
-            <span>صاروخ</span>
-        </button>
-
-        <button class="gift"
-                onclick="sendGift('👑 تاج')">
-            👑
-            <span>تاج</span>
-        </button>
-
-        <button class="gift"
-                onclick="sendGift('🎂 كيك')">
-            🎂
-            <span>كيك</span>
-        </button>
-
-        <button class="gift"
-                onclick="sendGift('💰 ذهب')">
-            💰
-            <span>ذهب</span>
-        </button>
-
-        <button class="gift"
-                onclick="sendGift('🌟 نجمة')">
-            🌟
-            <span>نجمة</span>
-        </button>
-
-    </div>
-
-</div>
-
-
-<!-- =========================
-     CLIMB WITH HOST
-========================= -->
-
-<div id="climbPanel" class="panel">
-
-    <h3>🚀 الصعود مع المضيف</h3>
-
-    <div class="climbOptions">
-
-        <button
-            class="climbOption"
-            onclick="requestClimb()">
-            🚀 طلب الصعود مع المضيف
-        </button>
-
-        <button
-            class="climbOption"
-            onclick="cancelClimb()">
-            ❌ إلغاء الصعود
-        </button>
-
-    </div>
-
-</div>
-
-
-<!-- =========================
-     MIC
-========================= -->
-
-<div id="micPanel" class="panel">
-
-    <h3>🎤 المايك مع المضيف</h3>
-
-    <div class="micOptions">
-
-        <button
-            class="micOption"
-            onclick="requestMic()">
-            🎤 طلب تشغيل المايك
-        </button>
-
-        <button
-            class="micOption"
-            onclick="muteMic()">
-            🔇 كتم المايك
-        </button>
-
-    </div>
-
-</div>
-
-
-<!-- =========================
-     START
-========================= -->
-
-<div id="startScreen" class="startScreen">
-
-    <button
-        class="startButton"
-        onclick="startLive()">
-        🔴 ابدأ البث المباشر
+    <button onclick="sendGift('🌹 وردة')">
+      🌹
+      <span>وردة</span>
     </button>
 
+    <button onclick="sendGift('❤️ قلب')">
+      ❤️
+      <span>قلب</span>
+    </button>
+
+    <button onclick="sendGift('💎 ألماسة')">
+      💎
+      <span>ألماسة</span>
+    </button>
+
+    <button onclick="sendGift('🚀 صاروخ')">
+      🚀
+      <span>صاروخ</span>
+    </button>
+
+    <button onclick="sendGift('👑 تاج')">
+      👑
+      <span>تاج</span>
+    </button>
+
+    <button onclick="sendGift('🎂 كيك')">
+      🎂
+      <span>كيك</span>
+    </button>
+
+    <button onclick="sendGift('💰 ذهب')">
+      💰
+      <span>ذهب</span>
+    </button>
+
+    <button onclick="sendGift('🌟 نجمة')">
+      🌟
+      <span>نجمة</span>
+    </button>
+
+  </div>
+
 </div>
+
+<div id="startScreen" class="start">
+
+  <button onclick="startLive()">
+    🔴 ابدأ البث المباشر
+  </button>
 
 </div>
 
 </div>
-
 
 <script>
 
 let stream = null;
-let cameraEnabled = true;
-let micEnabled = true;
+let cameraOn = true;
+let microphoneOn = true;
 
 
 /* =========================
@@ -636,76 +393,169 @@ let micEnabled = true;
 
 async function startLive(){
 
-    try{
+  hideError();
 
-        stream =
-        await navigator.mediaDevices.getUserMedia({
+  if(!window.isSecureContext){
 
-            video:{
-                facingMode:"user",
-                width:{ideal:1280},
-                height:{ideal:720}
-            },
+    showError(
+      "⚠️ الصفحة ليست في اتصال آمن HTTPS.<br><br>" +
+      "افتح رابط GitHub Pages الذي يبدأ بـ https://"
+    );
 
-            audio:true
+    return;
+  }
 
-        });
+  if(!navigator.mediaDevices){
 
-        document
-        .getElementById("localVideo")
-        .srcObject = stream;
+    showError(
+      "⚠️ المتصفح لا يدعم الوصول إلى الكاميرا والميكروفون.<br><br>" +
+      "جرّب Google Chrome."
+    );
 
-        document
-        .getElementById("startScreen")
-        .classList.add("hidden");
+    return;
+  }
 
-        showStatus("🔴 بدأ البث المباشر");
+  if(!navigator.mediaDevices.getUserMedia){
 
-        addMessage("🔴 بدأ المضيف البث المباشر");
+    showError(
+      "⚠️ getUserMedia غير متوفر في هذا المتصفح."
+    );
+
+    return;
+  }
+
+  try{
+
+    showError(
+      "⏳ جاري طلب صلاحية الكاميرا والميكروفون..."
+    );
+
+    stream =
+      await navigator.mediaDevices.getUserMedia({
+
+        video:{
+          facingMode:"user",
+          width:{
+            ideal:1280
+          },
+          height:{
+            ideal:720
+          }
+        },
+
+        audio:true
+
+      });
+
+    hideError();
+
+    const video =
+      document.getElementById("localVideo");
+
+    video.srcObject = stream;
+
+    await video.play();
+
+    document
+      .getElementById("startScreen")
+      .classList.add("hidden");
+
+    addMessage(
+      "🔴 بدأ البث المباشر"
+    );
+
+  }
+
+  catch(error){
+
+    console.error(error);
+
+    let message =
+      "❌ فشل تشغيل الكاميرا والميكروفون.<br><br>";
+
+    if(error.name === "NotAllowedError"){
+
+      message +=
+        "تم رفض صلاحية الكاميرا أو الميكروفون.<br>" +
+        "اسمح للمتصفح باستخدامهما ثم أعد المحاولة.";
 
     }
 
-    catch(error){
+    else if(error.name === "NotFoundError"){
 
-        console.error(error);
-
-        alert(
-            "لم نستطع تشغيل الكاميرا والميكروفون.\n\n"+
-            "اسمح للموقع باستخدام الكاميرا والميكروفون."
-        );
+      message +=
+        "لم يتم العثور على كاميرا أو ميكروفون.";
 
     }
+
+    else if(error.name === "NotReadableError"){
+
+      message +=
+        "الكاميرا أو الميكروفون مستخدم من تطبيق آخر.";
+
+    }
+
+    else if(error.name === "SecurityError"){
+
+      message +=
+        "المتصفح منع الوصول لأسباب أمنية.";
+
+    }
+
+    else if(error.name === "AbortError"){
+
+      message +=
+        "تم إلغاء تشغيل الكاميرا.";
+
+    }
+
+    else{
+
+      message +=
+        "نوع الخطأ: " +
+        error.name +
+        "<br><br>" +
+        "التفاصيل: " +
+        error.message;
+
+    }
+
+    showError(message);
+
+  }
 
 }
 
 
 /* =========================
-   STOP LIVE
+   STOP
 ========================= */
 
 function stopLive(){
 
-    if(stream){
+  if(stream){
 
-        stream
-        .getTracks()
-        .forEach(track=>{
-            track.stop();
-        });
+    stream
+      .getTracks()
+      .forEach(track=>{
+        track.stop();
+      });
 
-        stream=null;
+    stream=null;
 
-    }
+  }
 
-    document
+  document
     .getElementById("localVideo")
     .srcObject=null;
 
-    document
+  document
     .getElementById("startScreen")
     .classList.remove("hidden");
 
-    showStatus("⛔ تم إيقاف البث");
+  addMessage(
+    "⛔ تم إيقاف البث"
+  );
 
 }
 
@@ -716,31 +566,70 @@ function stopLive(){
 
 function toggleCamera(){
 
-    if(!stream){
+  if(!stream){
 
-        alert("ابدأ البث أولاً.");
+    showError(
+      "ابدأ البث أولاً."
+    );
 
-        return;
-    }
+    return;
+  }
 
-    const track =
+  const track =
     stream.getVideoTracks()[0];
 
-    if(!track){
-        return;
-    }
+  if(!track){
+    return;
+  }
 
-    cameraEnabled =
-    !cameraEnabled;
+  cameraOn =
+    !cameraOn;
+
+  track.enabled =
+    cameraOn;
+
+  addMessage(
+    cameraOn
+    ? "📷 تم تشغيل الكاميرا"
+    : "📷 تم إيقاف الكاميرا"
+  );
+
+}
+
+
+/* =========================
+   MICROPHONE
+========================= */
+
+function requestMic(){
+
+  if(!stream){
+
+    showError(
+      "ابدأ البث أولاً."
+    );
+
+    return;
+  }
+
+  microphoneOn =
+    !microphoneOn;
+
+  const track =
+    stream.getAudioTracks()[0];
+
+  if(track){
 
     track.enabled =
-    cameraEnabled;
+      microphoneOn;
 
-    showStatus(
-        cameraEnabled
-        ? "📷 الكاميرا تعمل"
-        : "📷 الكاميرا متوقفة"
-    );
+  }
+
+  addMessage(
+    microphoneOn
+    ? "🎤 تم تشغيل المايك"
+    : "🔇 تم كتم المايك"
+  );
 
 }
 
@@ -751,58 +640,108 @@ function toggleCamera(){
 
 function sendMessage(){
 
-    const input =
-    document.getElementById("messageInput");
+  const input =
+    document.getElementById("message");
 
-    const text =
+  const text =
     input.value.trim();
 
-    if(text===""){
-        return;
-    }
+  if(!text){
+    return;
+  }
 
-    addMessage("💬 أنت: "+text);
+  addMessage(
+    "💬 أنت: " + text
+  );
 
-    input.value="";
-
-}
-
-
-function handleEnter(event){
-
-    if(event.key==="Enter"){
-
-        sendMessage();
-
-    }
+  input.value="";
 
 }
 
+function enterMessage(event){
+
+  if(event.key === "Enter"){
+
+    sendMessage();
+
+  }
+
+}
 
 function addMessage(text){
 
-    const chat =
+  const chat =
     document.getElementById("chat");
 
-    const message =
+  const item =
     document.createElement("div");
 
-    message.className="message";
+  item.className =
+    "message";
 
-    message.textContent=text;
+  item.textContent =
+    text;
 
-    chat.appendChild(message);
+  chat.appendChild(item);
 
-    while(chat.children.length>12){
+  while(chat.children.length > 12){
 
-        chat.removeChild(
-            chat.firstChild
-        );
+    chat.removeChild(
+      chat.firstChild
+    );
 
-    }
+  }
 
-    chat.scrollTop =
-    chat.scrollHeight;
+}
+
+
+/* =========================
+   GIFTS
+========================= */
+
+function openGifts(){
+
+  const panel =
+    document.getElementById("giftPanel");
+
+  if(panel.style.display === "block"){
+
+    panel.style.display =
+      "none";
+
+  }else{
+
+    panel.style.display =
+      "block";
+
+  }
+
+}
+
+function sendGift(gift){
+
+  document
+    .getElementById("giftPanel")
+    .style.display="none";
+
+  addMessage(
+    "🎁 تم إرسال " +
+    gift +
+    " للمضيف"
+  );
+
+}
+
+
+/* =========================
+   CLIMB
+========================= */
+
+function climbHost(){
+
+  addMessage(
+    "🚀 تم إرسال طلب الصعود مع المضيف"
+  );
 
 }
 
@@ -813,217 +752,67 @@ function addMessage(text){
 
 function followHost(){
 
-    showStatus("❤️ تمت المتابعة");
-
-    addMessage(
-        "❤️ تمت متابعة المضيف"
-    );
+  addMessage(
+    "❤️ تمت متابعة المضيف"
+  );
 
 }
 
 
 /* =========================
-   GIFTS
+   ERROR
 ========================= */
 
-function openGiftPanel(){
+function showError(text){
 
-    closePanels();
+  const box =
+    document.getElementById("errorBox");
 
-    document
-    .getElementById("giftPanel")
-    .style.display="block";
+  box.innerHTML =
+    text;
+
+  box.style.display =
+    "block";
 
 }
 
+function hideError(){
 
-function sendGift(gift){
-
-    document
-    .getElementById("giftPanel")
-    .style.display="none";
-
-    showStatus(
-        "🎁 تم إرسال "+gift
-    );
-
-    addMessage(
-        "🎁 تم إرسال "+gift+" للمضيف"
-    );
+  document
+    .getElementById("errorBox")
+    .style.display =
+      "none";
 
 }
 
 
 /* =========================
-   CLIMB
+   VIEWERS
 ========================= */
 
-function openClimbPanel(){
+setInterval(function(){
 
-    closePanels();
+  const element =
+    document.getElementById("viewers");
 
-    document
-    .getElementById("climbPanel")
-    .style.display="block";
+  let number =
+    parseInt(element.textContent) || 1;
 
-}
+  if(number < 999){
 
+    number +=
+      Math.floor(
+        Math.random()*3
+      );
 
-function requestClimb(){
+    element.textContent =
+      number;
 
-    closePanels();
-
-    showStatus(
-        "🚀 تم إرسال طلب الصعود"
-    );
-
-    addMessage(
-        "🚀 أرسلت طلب الصعود مع المضيف"
-    );
-
-}
-
-
-function cancelClimb(){
-
-    closePanels();
-
-    showStatus(
-        "❌ تم إلغاء طلب الصعود"
-    );
-
-}
-
-
-/* =========================
-   MICROPHONE
-========================= */
-
-function openMicPanel(){
-
-    closePanels();
-
-    document
-    .getElementById("micPanel")
-    .style.display="block";
-
-}
-
-
-function requestMic(){
-
-    closePanels();
-
-    showStatus(
-        "🎤 تم إرسال طلب المايك"
-    );
-
-    addMessage(
-        "🎤 تم إرسال طلب تشغيل المايك للمضيف"
-    );
-
-}
-
-
-function muteMic(){
-
-    if(!stream){
-
-        alert("ابدأ البث أولاً.");
-
-        return;
-    }
-
-    const track =
-    stream.getAudioTracks()[0];
-
-    if(!track){
-        return;
-    }
-
-    micEnabled =
-    !micEnabled;
-
-    track.enabled =
-    micEnabled;
-
-    showStatus(
-        micEnabled
-        ? "🎤 المايك يعمل"
-        : "🔇 تم كتم المايك"
-    );
-
-}
-
-
-/* =========================
-   CLOSE PANELS
-========================= */
-
-function closePanels(){
-
-    document
-    .getElementById("giftPanel")
-    .style.display="none";
-
-    document
-    .getElementById("climbPanel")
-    .style.display="none";
-
-    document
-    .getElementById("micPanel")
-    .style.display="none";
-
-}
-
-
-/* =========================
-   STATUS
-========================= */
-
-function showStatus(text){
-
-    const status =
-    document.getElementById("status");
-
-    status.textContent=text;
-
-    status.style.display="block";
-
-    setTimeout(()=>{
-
-        status.style.display="none";
-
-    },2200);
-
-}
-
-
-/* =========================
-   VIEWERS DEMO
-========================= */
-
-setInterval(()=>{
-
-    const counter =
-    document.getElementById("viewerCount");
-
-    let number =
-    parseInt(counter.textContent)||1;
-
-    if(number<999){
-
-        number +=
-        Math.floor(Math.random()*3);
-
-        counter.textContent=
-        number;
-
-    }
+  }
 
 },5000);
 
 </script>
 
 </body>
-</html>
+      </html>
