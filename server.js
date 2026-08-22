@@ -1,458 +1,962 @@
+const express = require("express");
 const http = require("http");
-const WebSocket = require("ws");
+const { Server } = require("socket.io");
 
-const PORT = process.env.PORT || 10000;
+const app = express();
+const server = http.createServer(app);
 
-const httpServer = http.createServer((req, res) => {
-
-  res.writeHead(200, {
-    "Content-Type": "text/plain; charset=utf-8"
-  });
-
-  res.end("JoyLive WebRTC Server is running!");
-
+const io = new Server(server, {
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
+    }
 });
 
-const wss = new WebSocket.Server({
-  server: httpServer
-});
+const PORT = process.env.PORT || 3000;
+
+/*
+====================================================
+JOYLIVE LIVE SERVER
+====================================================
+
+يدعم:
+- إنشاء البث
+- دخول المشاهدين
+- طلب الصعود
+- قبول / رفض الطلب
+- WebRTC Offer / Answer
+- ICE
+- الدردشة
+- الهدايا
+- التحكم في المايك
+- التحكم في الكاميرا
+- إزالة المشارك
+- إنهاء البث
+====================================================
+*/
 
 const rooms = new Map();
 
-
-/* =========================
-   SEND TO ROOM
-========================= */
-
-function sendToRoom(room, sender, message) {
-
-  room.forEach((client) => {
-
-    if (
-      client !== sender &&
-      client.readyState === WebSocket.OPEN
-    ) {
-
-      client.send(
-        JSON.stringify(message)
-      );
-
-    }
-
-  });
-
+/*
+room = {
+    host: socketId,
+    hostName: "JoyLive",
+    viewers: Set(),
+    speakers: Set(),
+    requests: Set()
 }
+*/
 
 
-/* =========================
+/* =================================================
+   HOME
+================================================= */
+
+app.get("/", (req, res) => {
+
+    res.send(`
+        <!DOCTYPE html>
+        <html lang="ar" dir="rtl">
+        <head>
+            <meta charset="UTF-8">
+            <title>JoyLive Server</title>
+        </head>
+        <body style="
+            background:#111;
+            color:white;
+            font-family:Arial;
+            text-align:center;
+            padding:50px;
+        ">
+            <h1>🟢 JoyLive WebRTC Server</h1>
+            <p>السيرفر يعمل بنجاح.</p>
+        </body>
+        </html>
+    `);
+
+});
+
+
+/* =================================================
    CONNECTION
-========================= */
+================================================= */
 
-wss.on("connection", (socket) => {
+io.on("connection", (socket) => {
 
-  let roomId = null;
-
-  console.log(
-    "WebSocket client connected"
-  );
+    console.log("CONNECTED:", socket.id);
 
 
-  /* =========================
-     MESSAGE
-  ========================= */
+    /* =================================================
+       CREATE ROOM
+    ================================================= */
 
-  socket.on("message", (data) => {
+    socket.on("create-room", (data) => {
 
-    try {
+        const roomId =
+            typeof data === "string"
+                ? data
+                : data?.roomId;
 
-      const message =
-        JSON.parse(data.toString());
-
-
-      /* =========================
-         JOIN ROOM
-      ========================= */
-
-      if (message.type === "join") {
-
-        roomId =
-          String(
-            message.room ||
-            "joylive-room-1"
-          );
+        const hostName =
+            typeof data === "object"
+                ? (data.hostName || "JoyLive")
+                : "JoyLive";
 
 
-        if (!rooms.has(roomId)) {
+        if (!roomId) {
 
-          rooms.set(
+            socket.emit(
+                "room-error",
+                "رقم البث غير موجود."
+            );
+
+            return;
+        }
+
+
+        if (rooms.has(roomId)) {
+
+            socket.emit(
+                "room-error",
+                "هذا البث موجود بالفعل."
+            );
+
+            return;
+        }
+
+
+        rooms.set(roomId, {
+
+            host: socket.id,
+
+            hostName: hostName,
+
+            viewers: new Set(),
+
+            speakers: new Set(),
+
+            requests: new Set()
+
+        });
+
+
+        socket.join(roomId);
+
+        socket.data.role = "host";
+
+        socket.data.roomId = roomId;
+
+
+        socket.emit(
+            "room-created",
+            {
+                roomId: roomId
+            }
+        );
+
+
+        console.log(
+            "ROOM CREATED:",
             roomId,
-            new Set()
-          );
+            "HOST:",
+            socket.id
+        );
 
+    });
+
+
+    /* =================================================
+       JOIN ROOM
+    ================================================= */
+
+    socket.on("join-room", (data) => {
+
+        const roomId =
+            typeof data === "string"
+                ? data
+                : data?.roomId;
+
+        const userName =
+            typeof data === "object"
+                ? (data.userName || "عضو JoyLive")
+                : "عضو JoyLive";
+
+
+        if (!roomId) {
+
+            socket.emit(
+                "room-error",
+                "رقم البث غير موجود."
+            );
+
+            return;
         }
 
 
         const room =
-          rooms.get(roomId);
+            rooms.get(roomId);
 
 
-        room.add(socket);
+        if (!room) {
+
+            socket.emit(
+                "room-error",
+                "البث غير موجود أو انتهى."
+            );
+
+            return;
+        }
+
+
+        socket.join(roomId);
+
+
+        socket.data.role = "viewer";
+
+        socket.data.roomId = roomId;
+
+        socket.data.userName = userName;
+
+
+        room.viewers.add(
+            socket.id
+        );
+
+
+        /* نخبر المضيفة */
+
+        io.to(room.host).emit(
+            "viewer-joined",
+            {
+                viewerId: socket.id,
+                userName: userName
+            }
+        );
+
+
+        /* نرسل معلومات البث للعضو */
+
+        socket.emit(
+            "joined-room",
+            {
+                roomId: roomId,
+                hostId: room.host,
+                hostName: room.hostName
+            }
+        );
+
+
+        /* العدد */
+
+        sendViewerCount(roomId);
 
 
         console.log(
-          `Client joined room: ${roomId}`
+            "VIEWER JOINED:",
+            socket.id,
+            "ROOM:",
+            roomId
         );
 
+    });
 
-        sendToRoom(
-          room,
-          socket,
-          {
-            type: "user-joined"
-          }
+
+    /* =================================================
+       VIEWER COUNT
+    ================================================= */
+
+    function sendViewerCount(roomId) {
+
+        const room =
+            rooms.get(roomId);
+
+        if (!room) {
+            return;
+        }
+
+
+        const count =
+            room.viewers.size + 1;
+
+
+        io.to(roomId).emit(
+            "viewer-count",
+            {
+                count: count
+            }
         );
 
-
-        return;
-
-      }
+    }
 
 
-      /* =========================
-         REQUIRE ROOM
-      ========================= */
+    /* =================================================
+       CLIMB / MIC REQUEST
+    ================================================= */
 
-      if (!roomId) {
-        return;
-      }
+    socket.on("climb-request", (data) => {
 
+        const roomId =
+            socket.data.roomId;
 
-      const room =
-        rooms.get(roomId);
-
-
-      if (!room) {
-        return;
-      }
+        const room =
+            rooms.get(roomId);
 
 
-      /* =========================
-         GIFT
-      ========================= */
-
-      if (message.type === "gift") {
-
-        let quantity =
-          Number(message.quantity);
+        if (!room) {
+            return;
+        }
 
 
-        /*
-         * حماية الكمية
-         * الحد الأدنى 1
-         * الحد الأقصى 600
-         */
+        if (socket.data.role !== "viewer") {
+
+            socket.emit(
+                "room-error",
+                "فقط المشاهد يستطيع طلب الصعود."
+            );
+
+            return;
+        }
+
+
+        /* منع إرسال طلبات متعددة */
 
         if (
-          !Number.isFinite(quantity)
+            room.requests.has(
+                socket.id
+            )
         ) {
 
-          quantity = 1;
+            socket.emit(
+                "room-error",
+                "لديك طلب قيد الانتظار."
+            );
 
+            return;
         }
 
 
-        quantity =
-          Math.floor(quantity);
+        room.requests.add(
+            socket.id
+        );
 
 
-        if (quantity < 1) {
-          quantity = 1;
+        const userName =
+            data?.userName ||
+            socket.data.userName ||
+            "عضو JoyLive";
+
+
+        /* إرسال الطلب للمضيفة فقط */
+
+        io.to(room.host).emit(
+            "climb-request",
+            {
+                viewerId: socket.id,
+                userName: userName
+            }
+        );
+
+
+        socket.emit(
+            "climb-request-sent"
+        );
+
+
+        console.log(
+            "CLIMB REQUEST:",
+            socket.id,
+            "ROOM:",
+            roomId
+        );
+
+    });
+
+
+    /* =================================================
+       ACCEPT CLIMB
+    ================================================= */
+
+    socket.on("climb-accept", (data) => {
+
+        const roomId =
+            socket.data.roomId;
+
+        const room =
+            rooms.get(roomId);
+
+
+        if (!room) {
+            return;
         }
 
 
-        if (quantity > 600) {
-          quantity = 600;
+        /* يجب أن تكون المضيفة */
+
+        if (
+            socket.id !== room.host
+        ) {
+            return;
+        }
+
+
+        const viewerId =
+            data?.viewerId;
+
+
+        if (!viewerId) {
+            return;
+        }
+
+
+        if (
+            !room.requests.has(
+                viewerId
+            )
+        ) {
+            return;
+        }
+
+
+        room.requests.delete(
+            viewerId
+        );
+
+
+        room.speakers.add(
+            viewerId
+        );
+
+
+        /* إبلاغ العضو بالقبول */
+
+        io.to(viewerId).emit(
+            "climb-accepted",
+            {
+                hostId: room.host
+            }
+        );
+
+
+        /* إبلاغ باقي البث */
+
+        io.to(roomId).emit(
+            "speaker-joined",
+            {
+                userId: viewerId,
+                userName:
+                    socket.data.userName ||
+                    "عضو"
+            }
+        );
+
+
+        console.log(
+            "CLIMB ACCEPTED:",
+            viewerId
+        );
+
+    });
+
+
+    /* =================================================
+       REJECT CLIMB
+    ================================================= */
+
+    socket.on("climb-reject", (data) => {
+
+        const roomId =
+            socket.data.roomId;
+
+        const room =
+            rooms.get(roomId);
+
+
+        if (!room) {
+            return;
+        }
+
+
+        if (
+            socket.id !== room.host
+        ) {
+            return;
+        }
+
+
+        const viewerId =
+            data?.viewerId;
+
+
+        if (!viewerId) {
+            return;
+        }
+
+
+        room.requests.delete(
+            viewerId
+        );
+
+
+        io.to(viewerId).emit(
+            "climb-rejected"
+        );
+
+
+        console.log(
+            "CLIMB REJECTED:",
+            viewerId
+        );
+
+    });
+
+
+    /* =================================================
+       REMOVE SPEAKER
+    ================================================= */
+
+    socket.on("remove-speaker", (data) => {
+
+        const roomId =
+            socket.data.roomId;
+
+        const room =
+            rooms.get(roomId);
+
+
+        if (!room) {
+            return;
+        }
+
+
+        /* المضيفة فقط */
+
+        if (
+            socket.id !== room.host
+        ) {
+            return;
+        }
+
+
+        const userId =
+            data?.userId;
+
+
+        if (!userId) {
+            return;
+        }
+
+
+        room.speakers.delete(
+            userId
+        );
+
+
+        io.to(userId).emit(
+            "removed-from-mic"
+        );
+
+
+        io.to(roomId).emit(
+            "speaker-left",
+            {
+                userId: userId
+            }
+        );
+
+
+        console.log(
+            "SPEAKER REMOVED:",
+            userId
+        );
+
+    });
+
+
+    /* =================================================
+       MUTE SPEAKER
+    ================================================= */
+
+    socket.on("mute-speaker", (data) => {
+
+        const roomId =
+            socket.data.roomId;
+
+        const room =
+            rooms.get(roomId);
+
+
+        if (!room) {
+            return;
+        }
+
+
+        if (
+            socket.id !== room.host
+        ) {
+            return;
+        }
+
+
+        const userId =
+            data?.userId;
+
+
+        if (!userId) {
+            return;
+        }
+
+
+        io.to(userId).emit(
+            "force-mute"
+        );
+
+    });
+
+
+    /* =================================================
+       WEBRTC OFFER
+    ================================================= */
+
+    socket.on("offer", (data) => {
+
+        if (
+            !data ||
+            !data.target ||
+            !data.offer
+        ) {
+            return;
+        }
+
+
+        io.to(data.target).emit(
+            "offer",
+            {
+                offer: data.offer,
+                from: socket.id
+            }
+        );
+
+    });
+
+
+    /* =================================================
+       WEBRTC ANSWER
+    ================================================= */
+
+    socket.on("answer", (data) => {
+
+        if (
+            !data ||
+            !data.target ||
+            !data.answer
+        ) {
+            return;
+        }
+
+
+        io.to(data.target).emit(
+            "answer",
+            {
+                answer: data.answer,
+                from: socket.id
+            }
+        );
+
+    });
+
+
+    /* =================================================
+       ICE
+    ================================================= */
+
+    socket.on("ice-candidate", (data) => {
+
+        if (
+            !data ||
+            !data.target ||
+            !data.candidate
+        ) {
+            return;
+        }
+
+
+        io.to(data.target).emit(
+            "ice-candidate",
+            {
+                candidate: data.candidate,
+                from: socket.id
+            }
+        );
+
+    });
+
+
+    /* =================================================
+       CHAT
+    ================================================= */
+
+    socket.on("chat", (data) => {
+
+        const roomId =
+            socket.data.roomId;
+
+
+        if (!roomId) {
+            return;
+        }
+
+
+        const text =
+            String(
+                data?.text || ""
+            ).trim();
+
+
+        if (!text) {
+            return;
+        }
+
+
+        io.to(roomId).emit(
+            "chat",
+            {
+                userId: socket.id,
+
+                userName:
+                    socket.data.userName ||
+                    "عضو",
+
+                text: text
+            }
+        );
+
+    });
+
+
+    /* =================================================
+       GIFTS
+    ================================================= */
+
+    socket.on("gift", (data) => {
+
+        const roomId =
+            socket.data.roomId;
+
+
+        if (!roomId) {
+            return;
         }
 
 
         const gift =
-          String(
-            message.gift ||
-            "🎁 هدية"
-          );
+            data?.gift || "🎁";
 
 
-        console.log(
-          `Gift: ${gift} x${quantity}`
-        );
+        let quantity =
+            parseInt(
+                data?.quantity
+            ) || 1;
 
 
-        sendToRoom(
-          room,
-          socket,
-          {
-            type: "gift",
-            gift: gift,
-            quantity: quantity
-          }
-        );
-
-
-        return;
-
-      }
-
-
-      /* =========================
-         CLIMB REQUEST
-      ========================= */
-
-      if (
-        message.type ===
-        "climb-request"
-      ) {
-
-        console.log(
-          "Climb request received"
-        );
-
-
-        sendToRoom(
-          room,
-          socket,
-          {
-            type: "climb-request",
-            user:
-              String(
-                message.user ||
-                "عضو JoyLive"
-              )
-          }
-        );
-
-
-        return;
-
-      }
-
-
-      /* =========================
-         CLIMB ACCEPTED
-      ========================= */
-
-      if (
-        message.type ===
-        "climb-accepted"
-      ) {
-
-        console.log(
-          "Climb request accepted"
-        );
-
-
-        sendToRoom(
-          room,
-          socket,
-          {
-            type: "climb-accepted"
-          }
-        );
-
-
-        return;
-
-      }
-
-
-      /* =========================
-         CLIMB REJECTED
-      ========================= */
-
-      if (
-        message.type ===
-        "climb-rejected"
-      ) {
-
-        console.log(
-          "Climb request rejected"
-        );
-
-
-        sendToRoom(
-          room,
-          socket,
-          {
-            type: "climb-rejected"
-          }
-        );
-
-
-        return;
-
-      }
-
-
-      /* =========================
-         CHAT
-      ========================= */
-
-      if (message.type === "chat") {
-
-        const text =
-          String(
-            message.text || ""
-          ).trim();
-
-
-        if (!text) {
-          return;
+        if (quantity < 1) {
+            quantity = 1;
         }
 
 
-        sendToRoom(
-          room,
-          socket,
-          {
-            type: "chat",
-            text: text
-          }
+        if (quantity > 600) {
+            quantity = 600;
+        }
+
+
+        io.to(roomId).emit(
+            "gift",
+            {
+                userId: socket.id,
+
+                userName:
+                    socket.data.userName ||
+                    "عضو",
+
+                gift: gift,
+
+                quantity: quantity
+            }
+        );
+
+    });
+
+
+    /* =================================================
+       END ROOM
+    ================================================= */
+
+    socket.on("end-room", (data) => {
+
+        const roomId =
+            typeof data === "string"
+                ? data
+                : data?.roomId;
+
+
+        const room =
+            rooms.get(roomId);
+
+
+        if (!room) {
+            return;
+        }
+
+
+        if (
+            socket.id !== room.host
+        ) {
+            return;
+        }
+
+
+        io.to(roomId).emit(
+            "room-ended"
         );
 
 
-        return;
-
-      }
-
-
-      /* =========================
-         WEBRTC SIGNALING
-      ========================= */
-
-      if (
-        message.type === "offer" ||
-        message.type === "answer" ||
-        message.type === "candidate"
-      ) {
-
-        sendToRoom(
-          room,
-          socket,
-          message
+        rooms.delete(
+            roomId
         );
 
 
-        return;
+        console.log(
+            "ROOM ENDED:",
+            roomId
+        );
 
-      }
-
-
-      /* =========================
-         OTHER MESSAGES
-      ========================= */
-
-      sendToRoom(
-        room,
-        socket,
-        message
-      );
-
-    }
-
-    catch(error) {
-
-      console.error(
-        "Message error:",
-        error
-      );
-
-    }
-
-  });
+    });
 
 
-  /* =========================
-     DISCONNECT
-  ========================= */
+    /* =================================================
+       DISCONNECT
+    ================================================= */
 
-  socket.on("close", () => {
+    socket.on("disconnect", () => {
 
-    console.log(
-      "WebSocket client disconnected"
-    );
-
-
-    if (!roomId) {
-      return;
-    }
+        console.log(
+            "DISCONNECTED:",
+            socket.id
+        );
 
 
-    const room =
-      rooms.get(roomId);
+        const roomId =
+            socket.data.roomId;
 
 
-    if (!room) {
-      return;
-    }
+        if (!roomId) {
+            return;
+        }
 
 
-    room.delete(socket);
+        const room =
+            rooms.get(roomId);
 
 
-    sendToRoom(
-      room,
-      socket,
-      {
-        type: "user-left"
-      }
-    );
+        if (!room) {
+            return;
+        }
 
 
-    if (room.size === 0) {
+        /* المضيفة خرجت */
 
-      rooms.delete(roomId);
+        if (
+            room.host === socket.id
+        ) {
 
-
-      console.log(
-        `Room deleted: ${roomId}`
-      );
-
-    }
-
-  });
+            io.to(roomId).emit(
+                "room-ended"
+            );
 
 
-  /* =========================
-     ERROR
-  ========================= */
+            rooms.delete(
+                roomId
+            );
 
-  socket.on("error", (error) => {
 
-    console.error(
-      "WebSocket error:",
-      error
-    );
+            console.log(
+                "HOST LEFT:",
+                roomId
+            );
 
-  });
+
+            return;
+        }
+
+
+        /* حذف المشاهد */
+
+        room.viewers.delete(
+            socket.id
+        );
+
+
+        /* حذف طلبه */
+
+        room.requests.delete(
+            socket.id
+        );
+
+
+        /* إذا كان متحدثًا */
+
+        if (
+            room.speakers.has(
+                socket.id
+            )
+        ) {
+
+            room.speakers.delete(
+                socket.id
+            );
+
+
+            io.to(roomId).emit(
+                "speaker-left",
+                {
+                    userId:
+                        socket.id
+                }
+            );
+
+        }
+
+
+        /* إبلاغ المضيفة */
+
+        io.to(room.host).emit(
+            "viewer-left",
+            {
+                viewerId:
+                    socket.id
+            }
+        );
+
+
+        sendViewerCount(
+            roomId
+        );
+
+    });
 
 });
 
 
-/* =========================
-   START SERVER
-========================= */
+/* =================================================
+   SERVER
+================================================= */
 
-httpServer.listen(
-  PORT,
-  "0.0.0.0",
-  () => {
+server.listen(
+    PORT,
+    () => {
 
-    console.log(
-      `JoyLive WebRTC server running on port ${PORT}`
-    );
+        console.log(
+            `JoyLive server running on port ${PORT}`
+        );
 
-    console.log(
-      `Port: ${PORT}`
-    );
-
-  }
+    }
 );
