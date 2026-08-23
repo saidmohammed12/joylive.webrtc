@@ -5,6 +5,16 @@ const { Server } = require("socket.io");
 const app = express();
 const server = http.createServer(app);
 
+/* =================================================
+   STATIC FILES
+================================================= */
+
+app.use(express.static(__dirname));
+
+/* =================================================
+   SOCKET.IO
+================================================= */
+
 const io = new Server(server, {
     cors: {
         origin: "*",
@@ -54,25 +64,24 @@ room = {
 
 app.get("/", (req, res) => {
 
-    res.send(`
-        <!DOCTYPE html>
-        <html lang="ar" dir="rtl">
-        <head>
-            <meta charset="UTF-8">
-            <title>JoyLive Server</title>
-        </head>
-        <body style="
-            background:#111;
-            color:white;
-            font-family:Arial;
-            text-align:center;
-            padding:50px;
-        ">
-            <h1>🟢 JoyLive WebRTC Server</h1>
-            <p>السيرفر يعمل بنجاح.</p>
-        </body>
-        </html>
-    `);
+    res.sendFile(
+        __dirname + "/live.html"
+    );
+
+});
+
+
+/* =================================================
+   HEALTH CHECK
+================================================= */
+
+app.get("/health", (req, res) => {
+
+    res.json({
+        status: "ok",
+        service: "JoyLive WebRTC",
+        message: "السيرفر يعمل بنجاح."
+    });
 
 });
 
@@ -83,7 +92,10 @@ app.get("/", (req, res) => {
 
 io.on("connection", (socket) => {
 
-    console.log("CONNECTED:", socket.id);
+    console.log(
+        "CONNECTED:",
+        socket.id
+    );
 
 
     /* =================================================
@@ -145,6 +157,8 @@ io.on("connection", (socket) => {
         socket.data.role = "host";
 
         socket.data.roomId = roomId;
+
+        socket.data.userName = hostName;
 
 
         socket.emit(
@@ -210,7 +224,6 @@ io.on("connection", (socket) => {
 
         socket.join(roomId);
 
-
         socket.data.role = "viewer";
 
         socket.data.roomId = roomId;
@@ -223,7 +236,7 @@ io.on("connection", (socket) => {
         );
 
 
-        /* نخبر المضيفة */
+        /* إبلاغ المضيفة */
 
         io.to(room.host).emit(
             "viewer-joined",
@@ -234,7 +247,7 @@ io.on("connection", (socket) => {
         );
 
 
-        /* نرسل معلومات البث للعضو */
+        /* إرسال معلومات البث للعضو */
 
         socket.emit(
             "joined-room",
@@ -245,8 +258,6 @@ io.on("connection", (socket) => {
             }
         );
 
-
-        /* العدد */
 
         sendViewerCount(roomId);
 
@@ -290,7 +301,7 @@ io.on("connection", (socket) => {
 
 
     /* =================================================
-       CLIMB / MIC REQUEST
+       CLIMB REQUEST
     ================================================= */
 
     socket.on("climb-request", (data) => {
@@ -307,7 +318,9 @@ io.on("connection", (socket) => {
         }
 
 
-        if (socket.data.role !== "viewer") {
+        if (
+            socket.data.role !== "viewer"
+        ) {
 
             socket.emit(
                 "room-error",
@@ -317,8 +330,6 @@ io.on("connection", (socket) => {
             return;
         }
 
-
-        /* منع إرسال طلبات متعددة */
 
         if (
             room.requests.has(
@@ -345,8 +356,6 @@ io.on("connection", (socket) => {
             socket.data.userName ||
             "عضو JoyLive";
 
-
-        /* إرسال الطلب للمضيفة فقط */
 
         io.to(room.host).emit(
             "climb-request",
@@ -390,8 +399,6 @@ io.on("connection", (socket) => {
         }
 
 
-        /* يجب أن تكون المضيفة */
-
         if (
             socket.id !== room.host
         ) {
@@ -427,8 +434,6 @@ io.on("connection", (socket) => {
         );
 
 
-        /* إبلاغ العضو بالقبول */
-
         io.to(viewerId).emit(
             "climb-accepted",
             {
@@ -437,15 +442,14 @@ io.on("connection", (socket) => {
         );
 
 
-        /* إبلاغ باقي البث */
-
         io.to(roomId).emit(
             "speaker-joined",
             {
                 userId: viewerId,
                 userName:
-                    socket.data.userName ||
-                    "عضو"
+                    room.viewers.has(viewerId)
+                        ? "عضو"
+                        : "عضو"
             }
         );
 
@@ -527,8 +531,6 @@ io.on("connection", (socket) => {
             return;
         }
 
-
-        /* المضيفة فقط */
 
         if (
             socket.id !== room.host
@@ -666,7 +668,7 @@ io.on("connection", (socket) => {
 
 
     /* =================================================
-       ICE
+       ICE CANDIDATE
     ================================================= */
 
     socket.on("ice-candidate", (data) => {
@@ -758,14 +760,14 @@ io.on("connection", (socket) => {
             ) || 1;
 
 
-        if (quantity < 1) {
-            quantity = 1;
-        }
-
-
-        if (quantity > 600) {
-            quantity = 600;
-        }
+        quantity =
+            Math.max(
+                1,
+                Math.min(
+                    600,
+                    quantity
+                )
+            );
 
 
         io.to(roomId).emit(
@@ -895,14 +897,14 @@ io.on("connection", (socket) => {
         );
 
 
-        /* حذف طلبه */
+        /* حذف الطلب */
 
         room.requests.delete(
             socket.id
         );
 
 
-        /* إذا كان متحدثًا */
+        /* حذف المتحدث */
 
         if (
             room.speakers.has(
@@ -952,6 +954,7 @@ io.on("connection", (socket) => {
 
 server.listen(
     PORT,
+    "0.0.0.0",
     () => {
 
         console.log(
