@@ -3,360 +3,393 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>JoyLive Live</title>
-
-<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+<title>JoyLive - Live</title>
 
 <style>
 *{
- box-sizing:border-box;
- margin:0;
- padding:0;
- font-family:Arial,sans-serif;
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+  font-family:Arial,sans-serif;
 }
 
 html,body{
- width:100%;
- height:100%;
- background:#000;
- color:#fff;
- overflow:hidden;
+  width:100%;
+  height:100%;
+  background:#000;
+  color:#fff;
+  overflow:hidden;
 }
 
 #app{
- position:relative;
- width:100%;
- height:100vh;
- background:#000;
-}
-
-#localVideo,
-#remoteVideo{
- position:absolute;
- inset:0;
- width:100%;
- height:100%;
- object-fit:cover;
- background:#111;
-}
-
-#remoteVideo{
- display:none;
- z-index:2;
+  position:relative;
+  width:100%;
+  height:100vh;
+  background:#111;
 }
 
 #localVideo{
- z-index:1;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  background:#111;
 }
 
-.overlay{
- position:absolute;
- inset:0;
- z-index:10;
- pointer-events:none;
+#remoteVideo{
+  position:absolute;
+  top:90px;
+  right:10px;
+  width:125px;
+  height:175px;
+  object-fit:cover;
+  background:#222;
+  border:2px solid #fff;
+  border-radius:15px;
+  display:none;
+  z-index:8;
 }
 
 .top{
- position:absolute;
- top:12px;
- left:10px;
- right:10px;
- display:flex;
- justify-content:space-between;
- align-items:center;
- pointer-events:auto;
+  position:absolute;
+  top:12px;
+  left:10px;
+  right:10px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  z-index:10;
 }
 
 .host{
- display:flex;
- align-items:center;
- gap:8px;
- background:rgba(0,0,0,.65);
- padding:6px 10px;
- border-radius:30px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:rgba(0,0,0,.6);
+  padding:6px 10px;
+  border-radius:30px;
 }
 
 .avatar{
- width:42px;
- height:42px;
- border-radius:50%;
- display:flex;
- align-items:center;
- justify-content:center;
- background:linear-gradient(135deg,#ff2d75,#7b2cff);
- font-weight:bold;
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  font-weight:bold;
+}
+
+.hostName{
+  font-weight:bold;
 }
 
 .follow{
- border:0;
- color:white;
- background:#ff2d75;
- padding:7px 13px;
- border-radius:18px;
+  border:0;
+  color:#fff;
+  background:#ff2d75;
+  padding:6px 12px;
+  border-radius:18px;
 }
 
 .viewer{
- background:rgba(0,0,0,.65);
- padding:9px 13px;
- border-radius:20px;
+  background:rgba(0,0,0,.6);
+  padding:9px 13px;
+  border-radius:20px;
 }
 
 .status{
- position:absolute;
- top:72px;
- left:10px;
- right:10px;
- text-align:center;
- background:rgba(0,0,0,.6);
- padding:8px;
- border-radius:20px;
- font-size:13px;
+  position:absolute;
+  top:70px;
+  left:10px;
+  right:10px;
+  z-index:10;
+  text-align:center;
+  background:rgba(0,0,0,.55);
+  padding:8px;
+  border-radius:20px;
+  font-size:13px;
 }
 
 .chat{
- position:absolute;
- right:10px;
- bottom:170px;
- width:78%;
- max-height:32%;
- overflow:hidden;
+  position:absolute;
+  right:10px;
+  bottom:165px;
+  width:78%;
+  max-height:35%;
+  overflow:hidden;
+  z-index:7;
 }
 
 .message{
- width:max-content;
- max-width:95%;
- background:rgba(0,0,0,.58);
- padding:8px 12px;
- border-radius:18px;
- margin-top:6px;
- font-size:14px;
+  width:max-content;
+  max-width:95%;
+  background:rgba(0,0,0,.55);
+  padding:8px 12px;
+  border-radius:18px;
+  margin-top:6px;
+  font-size:14px;
 }
 
 .side{
- position:absolute;
- left:10px;
- bottom:150px;
- display:flex;
- flex-direction:column;
- gap:10px;
- pointer-events:auto;
-}
-
-.side button,
-.bottom button{
- border:0;
- color:white;
- background:rgba(0,0,0,.7);
+  position:absolute;
+  left:10px;
+  bottom:150px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  z-index:12;
 }
 
 .side button{
- width:53px;
- height:53px;
- border-radius:50%;
- font-size:21px;
+  width:52px;
+  height:52px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:rgba(0,0,0,.65);
+  font-size:21px;
 }
 
 .giftBtn{
- background:linear-gradient(135deg,#ffb000,#ff2d75)!important;
+  background:linear-gradient(135deg,#ffb000,#ff2d75)!important;
 }
 
-.micBtn{
- background:linear-gradient(135deg,#7b2cff,#ff2d75)!important;
+.climb{
+  background:linear-gradient(135deg,#ff5a00,#ff2d75)!important;
 }
 
-.climbBtn{
- background:linear-gradient(135deg,#ff5a00,#ff2d75)!important;
+.luck{
+  background:linear-gradient(135deg,#16a34a,#eab308)!important;
 }
 
 .bottom{
- position:absolute;
- bottom:12px;
- left:10px;
- right:10px;
- display:flex;
- gap:7px;
- align-items:center;
- pointer-events:auto;
+  position:absolute;
+  bottom:12px;
+  left:10px;
+  right:10px;
+  display:flex;
+  gap:7px;
+  align-items:center;
+  z-index:12;
 }
 
 .input{
- flex:1;
- min-width:0;
- padding:13px;
- border:0;
- outline:0;
- border-radius:25px;
- background:rgba(0,0,0,.7);
- color:#fff;
+  flex:1;
+  min-width:0;
+  border:0;
+  outline:0;
+  padding:13px;
+  border-radius:25px;
+  background:rgba(0,0,0,.65);
+  color:#fff;
 }
 
-.bottom button{
- width:47px;
- height:47px;
- min-width:47px;
- border-radius:50%;
- font-size:20px;
+.btn{
+  width:47px;
+  height:47px;
+  min-width:47px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:rgba(0,0,0,.65);
+  font-size:20px;
 }
 
 .start{
- position:absolute;
- inset:0;
- z-index:100;
- display:flex;
- align-items:center;
- justify-content:center;
- background:rgba(0,0,0,.88);
+  position:absolute;
+  inset:0;
+  z-index:20;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:rgba(0,0,0,.78);
 }
 
 .start button{
- border:0;
- color:white;
- background:linear-gradient(135deg,#ff2d75,#7b2cff);
- padding:18px 30px;
- border-radius:30px;
- font-size:19px;
- font-weight:bold;
+  border:0;
+  color:#fff;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  padding:18px 30px;
+  border-radius:30px;
+  font-size:19px;
+  font-weight:bold;
 }
 
-.panel{
- position:absolute;
- left:10px;
- right:10px;
- bottom:75px;
- z-index:80;
- background:rgba(20,20,20,.98);
- border-radius:20px;
- padding:18px;
- display:none;
- max-height:65vh;
- overflow:auto;
+.giftPanel{
+  position:absolute;
+  left:10px;
+  right:10px;
+  bottom:75px;
+  z-index:40;
+  background:rgba(20,20,20,.98);
+  border-radius:20px;
+  padding:18px;
+  display:none;
+  max-height:75vh;
+  overflow:auto;
 }
 
-.panel h3{
- text-align:center;
- margin-bottom:15px;
+.giftPanel h3{
+  text-align:center;
+  margin-bottom:15px;
+}
+
+.countryTitle{
+  text-align:center;
+  margin:18px 0 10px;
+  color:#ffd166;
+  font-size:14px;
+}
+
+.countries{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:7px;
+  margin-bottom:15px;
+}
+
+.country{
+  border:1px solid #444;
+  background:#292929;
+  color:#fff;
+  border-radius:12px;
+  padding:9px 4px;
+  font-size:12px;
+}
+
+.country.selected{
+  border:2px solid #ff2d75;
+  background:#3a2030;
 }
 
 .gifts{
- display:grid;
- grid-template-columns:repeat(4,1fr);
- gap:8px;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
 }
 
-.gift{
- border:2px solid transparent;
- background:#292929;
- color:white;
- border-radius:14px;
- padding:10px 5px;
- font-size:24px;
+.giftItem{
+  border:2px solid transparent;
+  background:#292929;
+  color:#fff;
+  border-radius:14px;
+  padding:10px 5px;
+  font-size:24px;
 }
 
-.gift.selected{
- border-color:#ff2d75;
+.giftItem.selected{
+  border-color:#ff2d75;
+  background:#3a2030;
 }
 
-.gift span{
- display:block;
- font-size:11px;
- margin-top:5px;
+.giftItem.luckyGift{
+  background:linear-gradient(135deg,#176b37,#927300);
 }
 
-.quantity{
- display:flex;
- justify-content:center;
- align-items:center;
- gap:10px;
- margin-top:15px;
+.giftItem.rocketGift{
+  background:linear-gradient(135deg,#ff5a00,#c41455);
 }
 
-.quantity button{
- width:43px;
- height:43px;
- border:0;
- border-radius:50%;
- background:#333;
- color:white;
- font-size:22px;
+.giftItem span{
+  display:block;
+  font-size:11px;
+  margin-top:5px;
 }
 
-#qty{
- width:80px;
- padding:11px;
- border:0;
- border-radius:10px;
- background:#333;
- color:white;
- text-align:center;
+.quantityBox{
+  margin-top:15px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
 }
 
-.send{
- width:100%;
- margin-top:15px;
- padding:14px;
- border:0;
- border-radius:25px;
- color:white;
- background:linear-gradient(135deg,#ff2d75,#7b2cff);
- font-weight:bold;
+.quantityBox button{
+  width:45px;
+  height:45px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:#333;
+  font-size:24px;
 }
 
-.supporters{
- margin-top:18px;
+#quantity{
+  width:90px;
+  padding:12px;
+  border:0;
+  outline:0;
+  border-radius:12px;
+  text-align:center;
+  font-size:18px;
+  background:#333;
+  color:#fff;
 }
 
-.supporter{
- background:#292929;
- padding:9px;
- border-radius:12px;
- margin-top:7px;
+.sendGift{
+  width:100%;
+  margin-top:15px;
+  border:0;
+  border-radius:25px;
+  padding:14px;
+  color:#fff;
+  background:linear-gradient(135deg,#ff2d75,#7b2cff);
+  font-size:17px;
+  font-weight:bold;
 }
 
 .request{
- position:absolute;
- left:15px;
- right:15px;
- bottom:100px;
- z-index:120;
- background:#191919;
- border-radius:20px;
- padding:20px;
- text-align:center;
- display:none;
+  position:absolute;
+  left:15px;
+  right:15px;
+  bottom:95px;
+  z-index:100;
+  background:rgba(20,20,20,.98);
+  border:1px solid #444;
+  border-radius:20px;
+  padding:20px;
+  display:none;
+  text-align:center;
+}
+
+.request h3{
+  margin-bottom:10px;
 }
 
 .request button{
- border:0;
- padding:12px 22px;
- border-radius:25px;
- margin:8px 4px;
- color:white;
- font-weight:bold;
+  border:0;
+  color:#fff;
+  padding:12px 22px;
+  border-radius:25px;
+  margin:8px 5px;
+  font-weight:bold;
 }
 
 .accept{
- background:#16a34a;
+  background:#16a34a;
 }
 
 .reject{
- background:#dc2626;
+  background:#dc2626;
 }
 
 .error{
- position:absolute;
- left:10px;
- right:10px;
- top:115px;
- z-index:200;
- background:#8b0000;
- padding:14px;
- border-radius:15px;
- text-align:center;
- display:none;
+  position:absolute;
+  left:10px;
+  right:10px;
+  top:115px;
+  z-index:50;
+  background:#8b0000;
+  border-radius:15px;
+  padding:15px;
+  display:none;
+  text-align:center;
+  line-height:1.6;
 }
 
 .hidden{
- display:none!important;
+  display:none!important;
 }
 </style>
 </head>
@@ -368,153 +401,224 @@ html,body{
 <video id="localVideo" autoplay muted playsinline></video>
 <video id="remoteVideo" autoplay playsinline></video>
 
-<div class="overlay">
-
 <div class="top">
 
- <div class="host">
-  <div class="avatar">J</div>
-  <b id="hostName">JoyLive</b>
-  <button class="follow" onclick="followHost()">متابعة</button>
- </div>
+  <div class="host">
+    <div class="avatar">J</div>
 
- <div class="viewer">
-  👁️ <span id="viewers">1</span>
- </div>
+    <div class="hostName">
+      JoyLive
+    </div>
+
+    <button class="follow" onclick="followHost()">
+      متابعة
+    </button>
+  </div>
+
+  <div class="viewer">
+    👁️ <span id="viewers">1</span>
+  </div>
 
 </div>
 
 <div id="status" class="status">
- ⚪ غير متصل
+  ⚪ غير متصل
 </div>
 
 <div id="errorBox" class="error"></div>
 
 <div id="chat" class="chat">
- <div class="message">👋 مرحباً بكم في JoyLive</div>
+
+  <div class="message">
+    👋 مرحباً بكم في JoyLive
+  </div>
+
 </div>
 
 <div class="side">
 
- <button class="giftBtn" onclick="openGiftPanel()">🎁</button>
+  <button class="giftBtn" onclick="openGifts()">
+    🎁
+  </button>
 
- <button class="climbBtn" onclick="requestClimb()">🚀</button>
+  <button class="luck" onclick="selectLuckyGift()">
+    🍀
+  </button>
 
- <button class="micBtn" onclick="toggleMic()">🎤</button>
+  <button class="climb" onclick="climbHost()">
+    🚀
+  </button>
+
+  <button onclick="requestMic()">
+    🎤
+  </button>
 
 </div>
 
 <div class="bottom">
 
- <input
-  id="message"
-  class="input"
-  placeholder="اكتب تعليقاً..."
-  onkeydown="if(event.key==='Enter')sendMessage()"
- >
+  <input
+    id="message"
+    class="input"
+    placeholder="اكتب تعليقاً..."
+    onkeydown="enterMessage(event)"
+  >
 
- <button onclick="sendMessage()">💬</button>
+  <button class="btn" onclick="sendMessage()">
+    💬
+  </button>
 
- <button onclick="toggleCamera()">📷</button>
+  <button class="btn" onclick="toggleCamera()">
+    📷
+  </button>
 
- <button onclick="stopLive()">⛔</button>
-
-</div>
+  <button class="btn" onclick="stopLive()">
+    ⛔
+  </button>
 
 </div>
 
 
 <!-- الهدايا -->
 
-<div id="giftPanel" class="panel">
+<div id="giftPanel" class="giftPanel">
 
-<h3>🎁 الهدايا</h3>
+  <h3>🎁 هدايا JoyLive</h3>
 
-<div class="gifts">
+  <div class="countryTitle">
+    🌍 اختر الدولة العربية
+  </div>
 
-<button class="gift" onclick="selectGift(this,'🌹','وردة')">
-🌹<span>وردة</span>
-</button>
+  <div class="countries">
 
-<button class="gift" onclick="selectGift(this,'❤️','قلب')">
-❤️<span>قلب</span>
-</button>
+    <button class="country" onclick="selectCountry('🇩🇿','الجزائر')">🇩🇿 الجزائر</button>
+    <button class="country" onclick="selectCountry('🇪🇬','مصر')">🇪🇬 مصر</button>
+    <button class="country" onclick="selectCountry('🇸🇦','السعودية')">🇸🇦 السعودية</button>
+    <button class="country" onclick="selectCountry('🇦🇪','الإمارات')">🇦🇪 الإمارات</button>
+    <button class="country" onclick="selectCountry('🇲🇦','المغرب')">🇲🇦 المغرب</button>
+    <button class="country" onclick="selectCountry('🇹🇳','تونس')">🇹🇳 تونس</button>
+    <button class="country" onclick="selectCountry('🇱🇾','ليبيا')">🇱🇾 ليبيا</button>
+    <button class="country" onclick="selectCountry('🇲🇷','موريتانيا')">🇲🇷 موريتانيا</button>
+    <button class="country" onclick="selectCountry('🇸🇩','السودان')">🇸🇩 السودان</button>
+    <button class="country" onclick="selectCountry('🇸🇾','سوريا')">🇸🇾 سوريا</button>
+    <button class="country" onclick="selectCountry('🇮🇶','العراق')">🇮🇶 العراق</button>
+    <button class="country" onclick="selectCountry('🇯🇴','الأردن')">🇯🇴 الأردن</button>
+    <button class="country" onclick="selectCountry('🇱🇧','لبنان')">🇱🇧 لبنان</button>
+    <button class="country" onclick="selectCountry('🇵🇸','فلسطين')">🇵🇸 فلسطين</button>
+    <button class="country" onclick="selectCountry('🇾🇪','اليمن')">🇾🇪 اليمن</button>
+    <button class="country" onclick="selectCountry('🇴🇲','عُمان')">🇴🇲 عُمان</button>
+    <button class="country" onclick="selectCountry('🇰🇼','الكويت')">🇰🇼 الكويت</button>
+    <button class="country" onclick="selectCountry('🇶🇦','قطر')">🇶🇦 قطر</button>
+    <button class="country" onclick="selectCountry('🇧🇭','البحرين')">🇧🇭 البحرين</button>
+    <button class="country" onclick="selectCountry('🇸🇴','الصومال')">🇸🇴 الصومال</button>
+    <button class="country" onclick="selectCountry('🇩🇯','جيبوتي')">🇩🇯 جيبوتي</button>
+    <button class="country" onclick="selectCountry('🇰🇲','جزر القمر')">🇰🇲 جزر القمر</button>
 
-<button class="gift" onclick="selectGift(this,'💎','ألماسة')">
-💎<span>ألماسة</span>
-</button>
+  </div>
 
-<button class="gift" onclick="selectGift(this,'🚀','صاروخ')">
-🚀<span>صاروخ</span>
-</button>
+  <div class="gifts">
 
-<button class="gift" onclick="selectGift(this,'👑','تاج')">
-👑<span>تاج</span>
-</button>
+    <button class="giftItem" onclick="selectGift('🌹','وردة')">
+      🌹
+      <span>وردة</span>
+    </button>
 
-<button class="gift" onclick="selectGift(this,'🎂','كيك')">
-🎂<span>كيك</span>
-</button>
+    <button class="giftItem" onclick="selectGift('❤️','قلب')">
+      ❤️
+      <span>قلب</span>
+    </button>
 
-<button class="gift" onclick="selectGift(this,'💰','ذهب')">
-💰<span>ذهب</span>
-</button>
+    <button class="giftItem" onclick="selectGift('💎','ألماسة')">
+      💎
+      <span>ألماسة</span>
+    </button>
 
-<button class="gift" onclick="selectGift(this,'🌟','نجمة')">
-🌟<span>نجمة</span>
-</button>
+    <button class="giftItem rocketGift" onclick="selectGift('🚀','صاروخ')">
+      🚀
+      <span>صاروخ</span>
+    </button>
+
+    <button class="giftItem" onclick="selectGift('👑','تاج')">
+      👑
+      <span>تاج</span>
+    </button>
+
+    <button class="giftItem" onclick="selectGift('🎂','كيك')">
+      🎂
+      <span>كيك</span>
+    </button>
+
+    <button class="giftItem" onclick="selectGift('💰','ذهب')">
+      💰
+      <span>ذهب</span>
+    </button>
+
+    <button class="giftItem" onclick="selectGift('🌟','نجمة')">
+      🌟
+      <span>نجمة</span>
+    </button>
+
+    <button class="giftItem luckyGift" onclick="selectLuckyGift()">
+      🍀
+      <span>هدية الحظ</span>
+    </button>
+
+  </div>
+
+  <div class="quantityBox">
+
+    <button onclick="changeQuantity(-1)">
+      −
+    </button>
+
+    <input
+      id="quantity"
+      type="number"
+      min="1"
+      max="600"
+      value="1"
+      onchange="validateQuantity()"
+    >
+
+    <button onclick="changeQuantity(1)">
+      +
+    </button>
+
+  </div>
+
+  <button class="sendGift" onclick="sendSelectedGift()">
+    🎁 إرسال الهدية
+  </button>
 
 </div>
 
-<div class="quantity">
 
-<button onclick="changeQty(-1)">−</button>
+<!-- طلب الصعود -->
 
-<input id="qty" type="number" value="1" min="1" max="600">
+<div id="climbRequest" class="request">
 
-<button onclick="changeQty(1)">+</button>
+  <h3>🚀 طلب الصعود مع المضيف</h3>
 
-</div>
+  <p id="requestText">
+    أحد المستخدمين يريد الصعود معك في البث
+  </p>
 
-<button class="send" onclick="sendGift()">
-🎁 إرسال الهدية
-</button>
+  <button class="accept" onclick="acceptClimb()">
+    ✅ قبول
+  </button>
 
-<div class="supporters">
-
-<h3>🏆 أفضل الداعمين</h3>
-
-<div id="supportersList">
- <div class="supporter">لا توجد هدايا بعد</div>
-</div>
+  <button class="reject" onclick="rejectClimb()">
+    ❌ رفض
+  </button>
 
 </div>
 
-</div>
-
-
-<!-- طلب المايك -->
-
-<div id="micRequest" class="request">
-
-<h3>🎤 طلب الصعود مع المضيفة</h3>
-
-<p id="requestUser">عضو يريد الصعود معك</p>
-
-<button class="accept" onclick="acceptMic()">✅ قبول</button>
-
-<button class="reject" onclick="rejectMic()">❌ رفض</button>
-
-</div>
-
-
-<!-- البداية -->
 
 <div id="startScreen" class="start">
 
-<button onclick="startLive()">
-🔴 دخول البث المباشر
-</button>
+  <button onclick="startLive()">
+    🔴 ابدأ البث المباشر
+  </button>
 
 </div>
 
@@ -523,967 +627,921 @@ html,body{
 
 <script>
 
-/* =========================================
-   إعداد الاتصال
-========================================= */
+/* =========================
+   JOYLIVE
+========================= */
 
-const SERVER =
- "https://joylive-webrtc.onrender.com";
+const SIGNALING_SERVER =
+  "wss://joylive-webrtc.onrender.com";
 
-const params =
- new URLSearchParams(location.search);
+let socket = null;
+let stream = null;
+let peer = null;
 
-const roomId =
- params.get("room") || "joylive-room-1";
+let cameraOn = true;
+let microphoneOn = true;
 
-const userName =
- params.get("user") || "عضو JoyLive";
+let selectedGiftEmoji = "";
+let selectedGiftName = "";
+let selectedCountryFlag = "";
+let selectedCountryName = "";
 
-let socket=null;
-let stream=null;
+let roomId =
+  new URLSearchParams(location.search).get("room")
+  || "joylive-room-1";
 
-let isHost=false;
-let hostId=null;
-
-let peers={};
-
-let selectedGift=null;
-
-let supporters={};
-
-
-/* =========================================
-   SOCKET.IO
-========================================= */
-
-function connectServer(){
-
- setStatus("⏳ جاري الاتصال بالسيرفر...");
-
- socket=io(SERVER,{
-   transports:["websocket","polling"],
-   reconnection:true
- });
-
- socket.on("connect",()=>{
-
-   setStatus("🟢 تم الاتصال بالسيرفر");
-
-   joinOrCreate();
-
- });
-
- socket.on("connect_error",(error)=>{
-
-   console.error(error);
-
-   setStatus("🔴 تعذر الوصول إلى السيرفر");
-
-   showError(
-    "تعذر الاتصال بسيرفر JoyLive.<br><br>"+
-    "تأكد أن السيرفر يعمل على Render."
-   );
-
- });
-
- socket.on("disconnect",()=>{
-
-   setStatus("⚪ انقطع الاتصال بالسيرفر");
-
- });
-
-}
+const rtcConfig = {
+  iceServers:[
+    {
+      urls:"stun:stun.l.google.com:19302"
+    }
+  ]
+};
 
 
-/* =========================================
-   إنشاء أو دخول البث
-========================================= */
-
-function joinOrCreate(){
-
- const hostParam =
-   params.get("host");
-
- if(hostParam === "1"){
-
-   isHost=true;
-
-   socket.emit("create-room",{
-     roomId:roomId,
-     hostName:"JoyLive"
-   });
-
- }else{
-
-   isHost=false;
-
-   socket.emit("join-room",{
-     roomId:roomId,
-     userName:userName
-   });
-
- }
-
-}
-
-
-/* =========================================
-   الكاميرا
-========================================= */
+/* =========================
+   START LIVE
+========================= */
 
 async function startLive(){
 
- hideError();
+  hideError();
 
- try{
+  try{
 
-   if(!navigator.mediaDevices ||
-      !navigator.mediaDevices.getUserMedia){
+    setStatus("⏳ جاري تشغيل الكاميرا...");
 
-     showError(
-      "المتصفح لا يدعم تشغيل الكاميرا."
-     );
+    stream =
+      await navigator.mediaDevices.getUserMedia({
 
-     return;
-   }
+        video:{
+          facingMode:"user",
+          width:{ideal:1280},
+          height:{ideal:720}
+        },
 
-   setStatus("⏳ جاري تشغيل الكاميرا...");
+        audio:true
 
-   stream =
-    await navigator.mediaDevices.getUserMedia({
-      video:{
-       facingMode:"user",
-       width:{ideal:1280},
-       height:{ideal:720}
-      },
-      audio:true
+      });
+
+    document.getElementById("localVideo").srcObject =
+      stream;
+
+    await document.getElementById("localVideo").play();
+
+    document.getElementById("startScreen")
+      .classList.add("hidden");
+
+    connectSocket();
+
+  }catch(error){
+
+    console.error(error);
+
+    showError(
+      "❌ تعذر تشغيل الكاميرا أو الميكروفون.<br><br>" +
+      error.name +
+      "<br>" +
+      error.message
+    );
+
+  }
+
+}
+
+
+/* =========================
+   SOCKET
+========================= */
+
+function connectSocket(){
+
+  setStatus("⏳ الاتصال بسيرفر JoyLive...");
+
+  socket = new WebSocket(SIGNALING_SERVER);
+
+  socket.onopen = function(){
+
+    setStatus("🟢 متصل بسيرفر JoyLive");
+
+    socket.send(JSON.stringify({
+      type:"join",
+      room:roomId
+    }));
+
+  };
+
+  socket.onmessage = async function(event){
+
+    try{
+
+      const message = JSON.parse(event.data);
+
+      await handleSignal(message);
+
+    }catch(error){
+
+      console.error(error);
+
+    }
+
+  };
+
+  socket.onerror = function(){
+
+    setStatus("🔴 خطأ في اتصال السيرفر");
+
+  };
+
+  socket.onclose = function(){
+
+    setStatus("⚪ تم قطع الاتصال");
+
+  };
+
+}
+
+
+/* =========================
+   SIGNAL
+========================= */
+
+async function handleSignal(message){
+
+  if(message.type === "user-joined"){
+
+    addMessage("👤 دخل مستخدم جديد");
+
+    return;
+  }
+
+  if(message.type === "climb-request"){
+
+    showClimbRequest(
+      message.user || "عضو"
+    );
+
+    return;
+  }
+
+  if(message.type === "climb-accepted"){
+
+    addMessage("✅ تم قبول طلب الصعود");
+
+    await createOffer();
+
+    return;
+  }
+
+  if(message.type === "climb-rejected"){
+
+    addMessage("❌ تم رفض طلب الصعود");
+
+    return;
+  }
+
+  if(message.type === "offer"){
+
+    await createAnswer(message.offer);
+
+    return;
+  }
+
+  if(message.type === "answer"){
+
+    if(peer){
+
+      await peer.setRemoteDescription(
+        new RTCSessionDescription(message.answer)
+      );
+
+    }
+
+    return;
+  }
+
+  if(message.type === "candidate"){
+
+    if(peer && message.candidate){
+
+      try{
+
+        await peer.addIceCandidate(
+          new RTCIceCandidate(message.candidate)
+        );
+
+      }catch(error){
+
+        console.error(error);
+
+      }
+
+    }
+
+    return;
+  }
+
+  if(message.type === "gift"){
+
+    addMessage(
+      "🎁 " +
+      (message.country || "") +
+      " " +
+      message.gift +
+      " × " +
+      message.quantity
+    );
+
+    return;
+  }
+
+  if(message.type === "chat"){
+
+    addMessage("💬 " + message.text);
+
+    return;
+  }
+
+}
+
+
+/* =========================
+   COUNTRY
+========================= */
+
+function selectCountry(flag,name){
+
+  selectedCountryFlag = flag;
+  selectedCountryName = name;
+
+  document.querySelectorAll(".country")
+    .forEach(button=>{
+      button.classList.remove("selected");
     });
 
-   const video =
-    document.getElementById("localVideo");
+  if(event && event.currentTarget){
+    event.currentTarget.classList.add("selected");
+  }
 
-   video.srcObject=stream;
-
-   await video.play();
-
-   document
-    .getElementById("startScreen")
-    .classList.add("hidden");
-
-   connectServer();
-
- }catch(error){
-
-   console.error(error);
-
-   showError(
-    "❌ لم يتم تشغيل الكاميرا أو الميكروفون.<br><br>"+
-    error.name
-   );
-
- }
+  addMessage(
+    "🌍 الدولة: " +
+    flag +
+    " " +
+    name
+  );
 
 }
 
 
-/* =========================================
-   HOST CREATED
-========================================= */
+/* =========================
+   GIFT
+========================= */
 
-socketEvent("room-created",(data)=>{
+function selectGift(emoji,name){
 
- isHost=true;
+  selectedGiftEmoji = emoji;
+  selectedGiftName = name;
 
- setStatus(
-  "🟢 البث يعمل الآن"
- );
+  document.querySelectorAll(".giftItem")
+    .forEach(button=>{
+      button.classList.remove("selected");
+    });
 
- addMessage(
-  "🔴 بدأ البث المباشر"
- );
+  if(event && event.currentTarget){
+    event.currentTarget.classList.add("selected");
+  }
 
-});
-
-
-/* =========================================
-   VIEWER JOINED
-========================================= */
-
-socketEvent("viewer-joined",async(data)=>{
-
- if(!isHost) return;
-
- const viewerId=data.viewerId;
-
- addMessage(
-  "👤 دخل "+(data.userName||"عضو")+" إلى البث"
- );
-
- await createOfferFor(viewerId);
-
-});
-
-
-/* =========================================
-   JOINED ROOM
-========================================= */
-
-socketEvent("joined-room",(data)=>{
-
- isHost=false;
-
- hostId=data.hostId;
-
- document
-  .getElementById("hostName")
-  .textContent=data.hostName||"JoyLive";
-
- setStatus("🟢 متصل بالبث");
-
-});
-
-
-/* =========================================
-   OFFER
-========================================= */
-
-socketEvent("offer",async(data)=>{
-
- const from=data.from;
-
- const pc=createPeer(from);
-
- await pc.setRemoteDescription(
-  new RTCSessionDescription(data.offer)
- );
-
- const answer=
-  await pc.createAnswer();
-
- await pc.setLocalDescription(answer);
-
- socket.emit("answer",{
-  target:from,
-  answer:answer
- });
-
-});
-
-
-/* =========================================
-   ANSWER
-========================================= */
-
-socketEvent("answer",async(data)=>{
-
- const pc=peers[data.from];
-
- if(!pc) return;
-
- await pc.setRemoteDescription(
-  new RTCSessionDescription(data.answer)
- );
-
-});
-
-
-/* =========================================
-   ICE
-========================================= */
-
-socketEvent("ice-candidate",async(data)=>{
-
- const pc=peers[data.from];
-
- if(!pc || !data.candidate) return;
-
- try{
-
-  await pc.addIceCandidate(
-   new RTCIceCandidate(data.candidate)
+  addMessage(
+    "🎁 اخترت " +
+    emoji +
+    " " +
+    name
   );
 
- }catch(e){
-
-  console.error(e);
-
- }
-
-});
+}
 
 
-/* =========================================
-   WEBRTC
-========================================= */
+/* =========================
+   LUCKY GIFT
+========================= */
 
-function createPeer(target){
+function selectLuckyGift(){
 
- if(peers[target])
-  return peers[target];
+  selectedGiftEmoji = "🍀";
+  selectedGiftName = "هدية الحظ";
 
- const pc=
-  new RTCPeerConnection({
+  document.querySelectorAll(".giftItem")
+    .forEach(button=>{
+      button.classList.remove("selected");
+    });
 
-   iceServers:[
-    {
-     urls:"stun:stun.l.google.com:19302"
-    },
-    {
-     urls:"stun:stun1.l.google.com:19302"
+  const lucky =
+    document.querySelector(".luckyGift");
+
+  if(lucky){
+    lucky.classList.add("selected");
+  }
+
+  addMessage(
+    "🍀 اخترت هدية الحظ"
+  );
+
+}
+
+
+/* =========================
+   QUANTITY
+========================= */
+
+function changeQuantity(amount){
+
+  const input =
+    document.getElementById("quantity");
+
+  let value =
+    parseInt(input.value) || 1;
+
+  value += amount;
+
+  if(value < 1){
+    value = 1;
+  }
+
+  if(value > 600){
+    value = 600;
+  }
+
+  input.value = value;
+
+}
+
+
+function validateQuantity(){
+
+  const input =
+    document.getElementById("quantity");
+
+  let value =
+    parseInt(input.value) || 1;
+
+  value =
+    Math.min(600,Math.max(1,value));
+
+  input.value = value;
+
+}
+
+
+/* =========================
+   SEND GIFT
+========================= */
+
+function sendSelectedGift(){
+
+  if(!selectedGiftName){
+
+    showError("🎁 اختر هدية أولاً.");
+
+    return;
+
+  }
+
+  const quantity =
+    Math.min(
+      600,
+      Math.max(
+        1,
+        parseInt(
+          document.getElementById("quantity").value
+        ) || 1
+      )
+    );
+
+  const country =
+    selectedCountryFlag
+      ? selectedCountryFlag +
+        " " +
+        selectedCountryName
+      : "🌍";
+
+  const giftText =
+    selectedGiftEmoji +
+    " " +
+    selectedGiftName;
+
+  addMessage(
+    "🎁 " +
+    country +
+    " " +
+    giftText +
+    " × " +
+    quantity
+  );
+
+  if(
+    socket &&
+    socket.readyState === WebSocket.OPEN
+  ){
+
+    socket.send(JSON.stringify({
+
+      type:"gift",
+
+      gift:giftText,
+
+      country:country,
+
+      quantity:quantity
+
+    }));
+
+  }
+
+  document.getElementById("giftPanel")
+    .style.display = "none";
+
+}
+
+
+/* =========================
+   OPEN GIFTS
+========================= */
+
+function openGifts(){
+
+  const panel =
+    document.getElementById("giftPanel");
+
+  panel.style.display =
+    panel.style.display === "block"
+      ? "none"
+      : "block";
+
+}
+
+
+/* =========================
+   CLIMB
+========================= */
+
+function climbHost(){
+
+  if(
+    !socket ||
+    socket.readyState !== WebSocket.OPEN
+  ){
+
+    showError("اتصل بالبث أولاً.");
+
+    return;
+
+  }
+
+  socket.send(JSON.stringify({
+
+    type:"climb-request",
+
+    user:"عضو JoyLive"
+
+  }));
+
+  addMessage(
+    "🚀 تم إرسال طلب الصعود للمضيف"
+  );
+
+}
+
+
+/* =========================
+   CLIMB REQUEST
+========================= */
+
+function showClimbRequest(user){
+
+  document.getElementById("requestText")
+    .textContent =
+      user +
+      " يريد الصعود معك في البث";
+
+  document.getElementById("climbRequest")
+    .style.display = "block";
+
+}
+
+
+function acceptClimb(){
+
+  document.getElementById("climbRequest")
+    .style.display = "none";
+
+  if(
+    socket &&
+    socket.readyState === WebSocket.OPEN
+  ){
+
+    socket.send(JSON.stringify({
+      type:"climb-accepted"
+    }));
+
+  }
+
+}
+
+
+function rejectClimb(){
+
+  document.getElementById("climbRequest")
+    .style.display = "none";
+
+  if(
+    socket &&
+    socket.readyState === WebSocket.OPEN
+  ){
+
+    socket.send(JSON.stringify({
+      type:"climb-rejected"
+    }));
+
+  }
+
+}
+
+
+/* =========================
+   PEER
+========================= */
+
+function createPeer(){
+
+  if(peer){
+    return peer;
+  }
+
+  peer = new RTCPeerConnection(rtcConfig);
+
+  if(stream){
+
+    stream.getTracks().forEach(track=>{
+
+      peer.addTrack(track,stream);
+
+    });
+
+  }
+
+  peer.onicecandidate = function(event){
+
+    if(
+      event.candidate &&
+      socket &&
+      socket.readyState === WebSocket.OPEN
+    ){
+
+      socket.send(JSON.stringify({
+
+        type:"candidate",
+
+        candidate:event.candidate
+
+      }));
+
     }
-   ]
 
-  });
+  };
 
- if(isHost && stream){
+  peer.ontrack = function(event){
 
-  stream.getTracks().forEach(track=>{
+    const video =
+      document.getElementById("remoteVideo");
 
-   pc.addTrack(track,stream);
+    if(event.streams[0]){
 
-  });
+      video.srcObject =
+        event.streams[0];
 
- }
+      video.style.display =
+        "block";
 
- pc.onicecandidate=(event)=>{
+    }
 
-  if(event.candidate){
+  };
 
-   socket.emit("ice-candidate",{
-    target:target,
-    candidate:event.candidate
-   });
+  return peer;
 
-  }
+}
 
- };
 
- pc.ontrack=(event)=>{
+/* =========================
+   OFFER
+========================= */
 
-  const video=
-   document.getElementById("remoteVideo");
+async function createOffer(){
 
-  if(event.streams[0]){
+  const connection =
+    createPeer();
 
-   video.srcObject=
-    event.streams[0];
+  const offer =
+    await connection.createOffer();
 
-   video.style.display="block";
+  await connection.setLocalDescription(offer);
 
-   video.play().catch(()=>{});
+  socket.send(JSON.stringify({
 
-  }
+    type:"offer",
 
- };
+    offer:offer
 
- pc.onconnectionstatechange=()=>{
+  }));
 
-  console.log(
-   target,
-   pc.connectionState
+}
+
+
+/* =========================
+   ANSWER
+========================= */
+
+async function createAnswer(offer){
+
+  const connection =
+    createPeer();
+
+  await connection.setRemoteDescription(
+    new RTCSessionDescription(offer)
   );
 
- };
+  const answer =
+    await connection.createAnswer();
 
- peers[target]=pc;
+  await connection.setLocalDescription(answer);
 
- return pc;
+  socket.send(JSON.stringify({
 
-}
+    type:"answer",
 
+    answer:answer
 
-/* =========================================
-   HOST OFFER
-========================================= */
-
-async function createOfferFor(target){
-
- const pc=createPeer(target);
-
- const offer=
-  await pc.createOffer();
-
- await pc.setLocalDescription(offer);
-
- socket.emit("offer",{
-  target:target,
-  offer:offer
- });
+  }));
 
 }
 
 
-/* =========================================
-   المايك
-========================================= */
+/* =========================
+   MICROPHONE
+========================= */
 
-function toggleMic(){
+function requestMic(){
 
- if(!stream){
+  if(!stream){
 
-  showError("ابدأ البث أولاً.");
+    showError("ابدأ البث أولاً.");
 
-  return;
- }
+    return;
 
- const track=
-  stream.getAudioTracks()[0];
+  }
 
- if(!track) return;
+  const track =
+    stream.getAudioTracks()[0];
 
- track.enabled=!track.enabled;
+  if(!track){
+    return;
+  }
 
- addMessage(
-  track.enabled
-   ? "🎤 تم تشغيل الميكروفون"
-   : "🔇 تم كتم الميكروفون"
- );
+  microphoneOn =
+    !microphoneOn;
+
+  track.enabled =
+    microphoneOn;
+
+  addMessage(
+    microphoneOn
+      ? "🎤 تم تشغيل الميكروفون"
+      : "🔇 تم كتم الميكروفون"
+  );
 
 }
 
+
+/* =========================
+   CAMERA
+========================= */
 
 function toggleCamera(){
 
- if(!stream){
+  if(!stream){
 
-  showError("ابدأ البث أولاً.");
+    showError("ابدأ البث أولاً.");
 
-  return;
- }
+    return;
 
- const track=
-  stream.getVideoTracks()[0];
+  }
 
- if(!track) return;
+  const track =
+    stream.getVideoTracks()[0];
 
- track.enabled=!track.enabled;
+  if(!track){
+    return;
+  }
 
-}
+  cameraOn =
+    !cameraOn;
 
-
-/* =========================================
-   طلب الصعود
-========================================= */
-
-function requestClimb(){
-
- if(!socket ||
-    !socket.connected){
-
-  showError("غير متصل بالسيرفر.");
-
-  return;
- }
-
- if(isHost){
-
-  showError(
-   "أنت المضيفة."
-  );
-
-  return;
- }
-
- socket.emit("climb-request",{
-  userName:userName
- });
-
- addMessage(
-  "🚀 تم إرسال طلب الصعود للمضيفة"
- );
+  track.enabled =
+    cameraOn;
 
 }
 
 
-socketEvent("climb-request",(data)=>{
-
- if(!isHost) return;
-
- document
-  .getElementById("requestUser")
-  .textContent=
-   (data.userName||"عضو")+
-   " يريد الصعود معك";
-
- document
-  .getElementById("micRequest")
-  .style.display="block";
-
- window.pendingViewerId=
-  data.viewerId;
-
-});
-
-
-function acceptMic(){
-
- const id=
-  window.pendingViewerId;
-
- if(!id) return;
-
- socket.emit("climb-accept",{
-  viewerId:id
- });
-
- document
-  .getElementById("micRequest")
-  .style.display="none";
-
-}
-
-
-function rejectMic(){
-
- const id=
-  window.pendingViewerId;
-
- if(!id) return;
-
- socket.emit("climb-reject",{
-  viewerId:id
- });
-
- document
-  .getElementById("micRequest")
-  .style.display="none";
-
-}
-
-
-socketEvent("climb-accepted",async(data)=>{
-
- addMessage(
-  "🎤 تمت الموافقة على الصعود مع المضيفة"
- );
-
- /* العضو يرسل صوته للمضيفة */
-
- const pc=createPeer(data.hostId);
-
- if(stream){
-
-  stream.getTracks().forEach(track=>{
-
-   pc.addTrack(track,stream);
-
-  });
-
- }
-
- const offer=
-  await pc.createOffer();
-
- await pc.setLocalDescription(offer);
-
- socket.emit("offer",{
-  target:data.hostId,
-  offer:offer
- });
-
-});
-
-
-socketEvent("climb-rejected",()=>{
-
- addMessage(
-  "❌ تم رفض طلب الصعود"
- );
-
-});
-
-
-/* =========================================
-   الدردشة
-========================================= */
-
-function sendMessage(){
-
- const input=
-  document.getElementById("message");
-
- const text=
-  input.value.trim();
-
- if(!text) return;
-
- socket.emit("chat",{
-  text:text
- });
-
- input.value="";
-
-}
-
-
-socketEvent("chat",(data)=>{
-
- addMessage(
-  "💬 "+
-  (data.userName||"عضو")+
-  ": "+
-  data.text
- );
-
-});
-
-
-/* =========================================
-   الهدايا
-========================================= */
-
-function openGiftPanel(){
-
- const panel=
-  document.getElementById("giftPanel");
-
- panel.style.display=
-  panel.style.display==="block"
-   ?"none"
-   :"block";
-
-}
-
-
-function selectGift(button,emoji,name){
-
- document
-  .querySelectorAll(".gift")
-  .forEach(x=>{
-   x.classList.remove("selected");
-  });
-
- button.classList.add("selected");
-
- selectedGift={
-  emoji:emoji,
-  name:name
- };
-
-}
-
-
-function changeQty(n){
-
- const input=
-  document.getElementById("qty");
-
- let q=
-  parseInt(input.value)||1;
-
- q+=n;
-
- q=Math.max(1,Math.min(600,q));
-
- input.value=q;
-
-}
-
-
-function sendGift(){
-
- if(!selectedGift){
-
-  showError("اختر هدية أولاً.");
-
-  return;
- }
-
- let quantity=
-  parseInt(
-   document.getElementById("qty").value
-  )||1;
-
- quantity=
-  Math.max(
-   1,
-   Math.min(600,quantity)
-  );
-
- socket.emit("gift",{
-  gift:
-   selectedGift.emoji+
-   " "+
-   selectedGift.name,
-  quantity:quantity
- });
-
- document
-  .getElementById("giftPanel")
-  .style.display="none";
-
-}
-
-
-socketEvent("gift",(data)=>{
-
- addMessage(
-  "🎁 "+
-  data.userName+
-  " أرسل "+
-  data.gift+
-  " × "+
-  data.quantity
- );
-
- const name=
-  data.userName||"عضو";
-
- supporters[name]=
-  (supporters[name]||0)+
-  Number(data.quantity);
-
- updateSupporters();
-
-});
-
-
-function updateSupporters(){
-
- const list=
-  document.getElementById(
-   "supportersList"
-  );
-
- const arr=
-  Object.entries(supporters)
-  .sort((a,b)=>b[1]-a[1])
-  .slice(0,5);
-
- if(!arr.length){
-
-  list.innerHTML=
-   '<div class="supporter">لا توجد هدايا بعد</div>';
-
-  return;
- }
-
- list.innerHTML=
-  arr.map((x,i)=>
-   `<div class="supporter">
-    ${i+1}. ${escapeHtml(x[0])}
-    — 🎁 ${x[1]}
-   </div>`
-  ).join("");
-
-}
-
-
-/* =========================================
-   عدد المشاهدين
-========================================= */
-
-socketEvent("viewer-count",(data)=>{
-
- document
-  .getElementById("viewers")
-  .textContent=data.count||1;
-
-});
-
-
-/* =========================================
-   نهاية البث
-========================================= */
+/* =========================
+   STOP
+========================= */
 
 function stopLive(){
 
- if(isHost && socket){
+  if(stream){
 
-  socket.emit("end-room",{
-   roomId:roomId
-  });
+    stream.getTracks().forEach(track=>{
+      track.stop();
+    });
 
- }
+    stream = null;
 
- if(stream){
-
-  stream.getTracks().forEach(
-   track=>track.stop()
-  );
-
- }
-
- Object.values(peers).forEach(
-  pc=>pc.close()
- );
-
- peers={};
-
- if(socket)
-  socket.disconnect();
-
- document
-  .getElementById("localVideo")
-  .srcObject=null;
-
- document
-  .getElementById("remoteVideo")
-  .srcObject=null;
-
- document
-  .getElementById("remoteVideo")
-  .style.display="none";
-
- document
-  .getElementById("startScreen")
-  .classList.remove("hidden");
-
- setStatus("⚪ تم إيقاف البث");
-
-}
-
-
-socketEvent("room-ended",()=>{
-
- addMessage(
-  "🔴 انتهى البث"
- );
-
- setStatus(
-  "⚪ انتهى البث المباشر"
- );
-
-});
-
-
-/* =========================================
-   أدوات
-========================================= */
-
-function socketEvent(event,callback){
-
- window.addEventListener(
-  "joylive-socket-ready",
-  ()=>{
-   socket.on(event,callback);
   }
- );
+
+  if(peer){
+
+    peer.close();
+
+    peer = null;
+
+  }
+
+  if(socket){
+
+    socket.close();
+
+    socket = null;
+
+  }
+
+  document.getElementById("localVideo")
+    .srcObject = null;
+
+  document.getElementById("remoteVideo")
+    .srcObject = null;
+
+  document.getElementById("remoteVideo")
+    .style.display = "none";
+
+  document.getElementById("startScreen")
+    .classList.remove("hidden");
+
+  setStatus("⚪ تم إيقاف البث");
 
 }
 
 
-let originalConnect=connectServer;
+/* =========================
+   CHAT
+========================= */
 
-connectServer=function(){
+function sendMessage(){
 
- setStatus("⏳ جاري الاتصال بالسيرفر...");
+  const input =
+    document.getElementById("message");
 
- socket=io(SERVER,{
-  transports:["websocket","polling"],
-  reconnection:true
- });
+  const text =
+    input.value.trim();
 
- socket.on("connect",()=>{
+  if(!text){
+    return;
+  }
 
-  setStatus("🟢 تم الاتصال بالسيرفر");
-
-  window.dispatchEvent(
-   new Event("joylive-socket-ready")
+  addMessage(
+    "💬 أنت: " + text
   );
 
-  joinOrCreate();
+  if(
+    socket &&
+    socket.readyState === WebSocket.OPEN
+  ){
 
- });
+    socket.send(JSON.stringify({
 
- socket.on("connect_error",(error)=>{
+      type:"chat",
 
-  console.error(error);
+      text:text
 
-  setStatus(
-   "🔴 تعذر الوصول إلى السيرفر"
-  );
+    }));
 
-  showError(
-   "تعذر الوصول إلى سيرفر JoyLive.<br>"+
-   "تأكد أن Render يعمل."
-  );
+  }
 
- });
+  input.value = "";
 
- socket.on("disconnect",()=>{
+}
 
-  setStatus(
-   "⚪ تم قطع الاتصال"
-  );
 
- });
+function enterMessage(event){
 
-};
+  if(event.key === "Enter"){
+
+    sendMessage();
+
+  }
+
+}
 
 
 function addMessage(text){
 
- const chat=
-  document.getElementById("chat");
+  const chat =
+    document.getElementById("chat");
 
- const div=
-  document.createElement("div");
+  const item =
+    document.createElement("div");
 
- div.className="message";
+  item.className = "message";
 
- div.textContent=text;
+  item.textContent = text;
 
- chat.appendChild(div);
+  chat.appendChild(item);
 
- while(chat.children.length>12){
+  while(chat.children.length > 12){
 
-  chat.removeChild(
-   chat.firstChild
-  );
+    chat.removeChild(
+      chat.firstChild
+    );
 
- }
+  }
 
 }
 
+
+/* =========================
+   FOLLOW
+========================= */
 
 function followHost(){
 
- addMessage("❤️ تمت متابعة المضيفة");
+  addMessage(
+    "❤️ تمت متابعة المضيف"
+  );
 
 }
 
 
-function setStatus(text){
-
- document
-  .getElementById("status")
-  .textContent=text;
-
-}
-
+/* =========================
+   ERROR
+========================= */
 
 function showError(text){
 
- const box=
-  document.getElementById("errorBox");
+  const box =
+    document.getElementById("errorBox");
 
- box.innerHTML=text;
+  box.innerHTML = text;
 
- box.style.display="block";
+  box.style.display = "block";
 
 }
 
 
 function hideError(){
 
- document
-  .getElementById("errorBox")
-  .style.display="none";
+  document.getElementById("errorBox")
+    .style.display = "none";
 
 }
 
 
-function escapeHtml(text){
+function setStatus(text){
 
- return String(text)
-  .replaceAll("&","&amp;")
-  .replaceAll("<","&lt;")
-  .replaceAll(">","&gt;")
-  .replaceAll('"',"&quot;")
-  .replaceAll("'","&#039;");
+  document.getElementById("status")
+    .textContent = text;
 
 }
+
+
+/* =========================
+   VIEWERS
+========================= */
+
+setInterval(function(){
+
+  const element =
+    document.getElementById("viewers");
+
+  let number =
+    parseInt(element.textContent) || 1;
+
+  if(number < 999){
+
+    number += Math.floor(Math.random()*3);
+
+    element.textContent = number;
+
+  }
+
+},5000);
 
 </script>
 
