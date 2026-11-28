@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -5,6 +6,8 @@ const mysql = require("mysql2");
 
 const app = express();
 const server = http.createServer(app);
+
+const PORT = process.env.PORT || 3000;
 
 /* =================================================
    DATABASE
@@ -20,11 +23,34 @@ const db = mysql.createPool({
     queueLimit: 0
 });
 
+db.getConnection((error, connection) => {
+    if (error) {
+        console.error("DATABASE CONNECTION ERROR:", error.message);
+        return;
+    }
+
+    console.log("DATABASE CONNECTED");
+    connection.release();
+});
+
 /* =================================================
-   STATIC FILES
+   EXPRESS
 ================================================= */
 
+app.use(express.json());
 app.use(express.static(__dirname));
+
+app.get("/", (req, res) => {
+    res.sendFile(__dirname + "/live.html");
+});
+
+app.get("/health", (req, res) => {
+    res.json({
+        status: "ok",
+        service: "JoyLive WebRTC",
+        message: "السيرفر يعمل بنجاح."
+    });
+});
 
 /* =================================================
    SOCKET.IO
@@ -34,10 +60,11 @@ const io = new Server(server, {
     cors: {
         origin: "*",
         methods: ["GET", "POST"]
-    }
+    },
+    transports: ["websocket", "polling"],
+    pingInterval: 25000,
+    pingTimeout: 20000
 });
-
-const PORT = process.env.PORT || 3000;
 
 /* =================================================
    ROOMS
@@ -45,41 +72,84 @@ const PORT = process.env.PORT || 3000;
 
 const rooms = new Map();
 
-/*
-room = {
-    host: socketId,
-    hostName: "JoyLive",
-    viewers: Set(),
-    speakers: Set(),
-    requests: Set()
+function cleanText(value, maxLength = 100) {
+    return String(value || "")
+        .trim()
+        .slice(0, maxLength);
 }
-*/
 
-/* =================================================
-   HOME
-================================================= */
+function getRoom(roomId) {
+    return rooms.get(String(roomId || ""));
+}
 
-app.get("/", (req, res) => {
-
-    res.sendFile(
-        __dirname + "/live.html"
+function isRoomMember(socket, room) {
+    return !!(
+        room &&
+        socket.data.roomId &&
+        socket.data.roomId === room.id
     );
+}
 
-});
+function sendViewerCount(roomId) {
+    const room = getRoom(roomId);
 
-/* =================================================
-   HEALTH CHECK
-================================================= */
+    if (!room) return;
 
-app.get("/health", (req, res) => {
+    const count = room.viewers.size + 1;
 
-    res.json({
-        status: "ok",
-        service: "JoyLive WebRTC",
-        message: "السيرفر يعمل بنجاح."
+    io.to(room.id).emit("viewer-count", {
+        count: count
     });
+}
 
-});
+function sendRoomError(socket, message) {
+    socket.emit("room-error", message);
+}
+
+function removeSocketFromRoom(socket) {
+    const roomId = socket.data.roomId;
+
+    if (!roomId) return;
+
+    const room = getRoom(roomId);
+
+    if (!room) {
+        socket.data.roomId = null;
+        return;
+    }
+
+    if (room.host === socket.id) {
+        io.to(room.id).emit("room-ended");
+        rooms.delete(room.id);
+
+        console.log("HOST LEFT:", room.id);
+
+        socket.data.roomId = null;
+        return;
+    }
+
+    room.viewers.delete(socket.id);
+    room.requests.delete(socket.id);
+
+    if (room.speakers.delete(socket.id)) {
+        io.to(room.id).emit("speaker-left", {
+            userId: socket.id
+        });
+    }
+
+    if (room.host) {
+        io.to(room.host).emit("viewer-left", {
+            viewerId: socket.id
+        });
+    }
+
+    socket.leave(room.id);
+
+    sendViewerCount(room.id);
+
+    socket.data.roomId = null;
+    socket.data.role = null;
+}
 
 /* =================================================
    CONNECTION
@@ -87,10 +157,12 @@ app.get("/health", (req, res) => {
 
 io.on("connection", (socket) => {
 
-    console.log(
-        "CONNECTED:",
-        socket.id
-    );
+    console.log("CONNECTED:", socket.id);
+
+    socket.data.roomId = null;
+    socket.data.role = null;
+    socket.data.userId = 0;
+    socket.data.userName = "عضو JoyLive";
 
     /* =================================================
        CREATE ROOM
@@ -98,71 +170,54 @@ io.on("connection", (socket) => {
 
     socket.on("create-room", (data) => {
 
-        const roomId =
-            typeof data === "string"
-                ? data
-                : data?.roomId;
+        const roomId = cleanText(
+            typeof data === "string" ? data : data?.roomId,
+            80
+        );
 
-        const hostName =
-            typeof data === "object"
-                ? (data.hostName || "JoyLive")
-                : "JoyLive";
+        const hostName = cleanText(
+            data?.hostName || "JoyLive",
+            60
+        );
 
-        const userId =
-            typeof data === "object"
-                ? parseInt(data.userId || 0)
-                : 0;
+        const userId = Math.max(
+            0,
+            parseInt(data?.userId || 0, 10) || 0
+        );
 
         if (!roomId) {
-
-            socket.emit(
-                "room-error",
-                "رقم البث غير موجود."
-            );
-
-            return;
+            return sendRoomError(socket, "رقم البث غير موجود.");
         }
 
         if (rooms.has(roomId)) {
-
-            socket.emit(
-                "room-error",
-                "هذا البث موجود بالفعل."
-            );
-
-            return;
+            return sendRoomError(socket, "هذا البث موجود بالفعل.");
         }
 
-        rooms.set(roomId, {
+        removeSocketFromRoom(socket);
 
+        const room = {
+            id: roomId,
             host: socket.id,
-
             hostName: hostName,
-
             viewers: new Set(),
-
             speakers: new Set(),
-
             requests: new Set()
+        };
 
-        });
+        rooms.set(roomId, room);
 
         socket.join(roomId);
 
         socket.data.role = "host";
-
         socket.data.roomId = roomId;
-
         socket.data.userName = hostName;
-
         socket.data.userId = userId;
 
-        socket.emit(
-            "room-created",
-            {
-                roomId: roomId
-            }
-        );
+        socket.emit("room-created", {
+            roomId: roomId
+        });
+
+        sendViewerCount(roomId);
 
         console.log(
             "ROOM CREATED:",
@@ -170,7 +225,6 @@ io.on("connection", (socket) => {
             "HOST:",
             socket.id
         );
-
     });
 
     /* =================================================
@@ -179,112 +233,66 @@ io.on("connection", (socket) => {
 
     socket.on("join-room", (data) => {
 
-        const roomId =
-            typeof data === "string"
-                ? data
-                : data?.roomId;
+        const roomId = cleanText(
+            typeof data === "string" ? data : data?.roomId,
+            80
+        );
 
-        const userName =
-            typeof data === "object"
-                ? (data.userName || "عضو JoyLive")
-                : "عضو JoyLive";
+        const userName = cleanText(
+            data?.userName || "عضو JoyLive",
+            60
+        );
 
-        const userId =
-            typeof data === "object"
-                ? parseInt(data.userId || 0)
-                : 0;
+        const userId = Math.max(
+            0,
+            parseInt(data?.userId || 0, 10) || 0
+        );
 
         if (!roomId) {
-
-            socket.emit(
-                "room-error",
-                "رقم البث غير موجود."
-            );
-
-            return;
+            return sendRoomError(socket, "رقم البث غير موجود.");
         }
 
-        const room =
-            rooms.get(roomId);
+        const room = getRoom(roomId);
 
         if (!room) {
-
-            socket.emit(
-                "room-error",
-                "البث غير موجود أو انتهى."
-            );
-
-            return;
+            return sendRoomError(socket, "البث غير موجود أو انتهى.");
         }
+
+        if (room.host === socket.id) {
+            return sendRoomError(socket, "أنت مضيف هذا البث.");
+        }
+
+        removeSocketFromRoom(socket);
 
         socket.join(roomId);
 
         socket.data.role = "viewer";
-
         socket.data.roomId = roomId;
-
         socket.data.userName = userName;
-
         socket.data.userId = userId;
 
-        room.viewers.add(
-            socket.id
-        );
+        room.viewers.add(socket.id);
 
-        io.to(room.host).emit(
-            "viewer-joined",
-            {
-                viewerId: socket.id,
-                userName: userName
-            }
-        );
+        io.to(room.host).emit("viewer-joined", {
+            viewerId: socket.id,
+            userName: userName
+        });
 
-        socket.emit(
-            "joined-room",
-            {
-                roomId: roomId,
-                hostId: room.host,
-                hostName: room.hostName
-            }
-        );
+        socket.emit("joined-room", {
+            roomId: roomId,
+            hostId: room.host,
+            hostName: room.hostName
+        });
 
         sendViewerCount(roomId);
 
         console.log(
             "VIEWER JOINED:",
             socket.id,
-            "USER:",
-            userId,
             "ROOM:",
             roomId
         );
-
     });
-
-    /* =================================================
-       VIEWER COUNT
-    ================================================= */
-
-    function sendViewerCount(roomId) {
-
-        const room =
-            rooms.get(roomId);
-
-        if (!room) {
-            return;
-        }
-
-        const count =
-            room.viewers.size + 1;
-
-        io.to(roomId).emit(
-            "viewer-count",
-            {
-                count: count
-            }
-        );
-
-    }
 
     /* =================================================
        CLIMB REQUEST
@@ -292,63 +300,44 @@ io.on("connection", (socket) => {
 
     socket.on("climb-request", (data) => {
 
-        const roomId =
-            socket.data.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        const room =
-            rooms.get(roomId);
+        if (!room || !isRoomMember(socket, room)) return;
 
-        if (!room) {
-            return;
-        }
-
-        if (
-            socket.data.role !== "viewer"
-        ) {
-
-            socket.emit(
-                "room-error",
+        if (socket.data.role !== "viewer") {
+            return sendRoomError(
+                socket,
                 "فقط المشاهد يستطيع طلب الصعود."
             );
-
-            return;
         }
 
-        if (
-            room.requests.has(
-                socket.id
-            )
-        ) {
+        if (room.speakers.has(socket.id)) {
+            return sendRoomError(
+                socket,
+                "أنت موجود بالفعل مع المضيف."
+            );
+        }
 
-            socket.emit(
-                "room-error",
+        if (room.requests.has(socket.id)) {
+            return sendRoomError(
+                socket,
                 "لديك طلب قيد الانتظار."
             );
-
-            return;
         }
 
-        room.requests.add(
-            socket.id
+        room.requests.add(socket.id);
+
+        const userName = cleanText(
+            data?.userName || socket.data.userName,
+            60
         );
 
-        const userName =
-            data?.userName ||
-            socket.data.userName ||
-            "عضو JoyLive";
+        io.to(room.host).emit("climb-request", {
+            viewerId: socket.id,
+            userName: userName
+        });
 
-        io.to(room.host).emit(
-            "climb-request",
-            {
-                viewerId: socket.id,
-                userName: userName
-            }
-        );
-
-        socket.emit(
-            "climb-request-sent"
-        );
-
+        socket.emit("climb-request-sent");
     });
 
     /* =================================================
@@ -357,60 +346,40 @@ io.on("connection", (socket) => {
 
     socket.on("climb-accept", (data) => {
 
-        const roomId =
-            socket.data.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        const room =
-            rooms.get(roomId);
+        if (!room || socket.id !== room.host) return;
 
-        if (!room) {
-            return;
-        }
+        const viewerId = data?.viewerId;
 
         if (
-            socket.id !== room.host
+            typeof viewerId !== "string" ||
+            !room.requests.has(viewerId) ||
+            !room.viewers.has(viewerId)
         ) {
             return;
         }
 
-        const viewerId =
-            data?.viewerId;
+        room.requests.delete(viewerId);
+        room.speakers.add(viewerId);
 
-        if (!viewerId) {
-            return;
-        }
+        const speakerSocket = io.sockets.sockets.get(viewerId);
 
-        if (
-            !room.requests.has(
-                viewerId
-            )
-        ) {
-            return;
-        }
+        const speakerName = speakerSocket
+            ? speakerSocket.data.userName
+            : "عضو JoyLive";
 
-        room.requests.delete(
-            viewerId
-        );
+        io.to(viewerId).emit("climb-accepted", {
+            hostId: room.host,
+            roomId: room.id
+        });
 
-        room.speakers.add(
-            viewerId
-        );
+        io.to(room.id).emit("speaker-joined", {
+            userId: viewerId,
+            userName: speakerName
+        });
 
-        io.to(viewerId).emit(
-            "climb-accepted",
-            {
-                hostId: room.host
-            }
-        );
-
-        io.to(roomId).emit(
-            "speaker-joined",
-            {
-                userId: viewerId,
-                userName: "عضو"
-            }
-        );
-
+        console.log("SPEAKER ACCEPTED:", viewerId);
     });
 
     /* =================================================
@@ -419,37 +388,17 @@ io.on("connection", (socket) => {
 
     socket.on("climb-reject", (data) => {
 
-        const roomId =
-            socket.data.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        const room =
-            rooms.get(roomId);
+        if (!room || socket.id !== room.host) return;
 
-        if (!room) {
-            return;
-        }
+        const viewerId = data?.viewerId;
 
-        if (
-            socket.id !== room.host
-        ) {
-            return;
-        }
+        if (!room.requests.has(viewerId)) return;
 
-        const viewerId =
-            data?.viewerId;
+        room.requests.delete(viewerId);
 
-        if (!viewerId) {
-            return;
-        }
-
-        room.requests.delete(
-            viewerId
-        );
-
-        io.to(viewerId).emit(
-            "climb-rejected"
-        );
-
+        io.to(viewerId).emit("climb-rejected");
     });
 
     /* =================================================
@@ -458,44 +407,21 @@ io.on("connection", (socket) => {
 
     socket.on("remove-speaker", (data) => {
 
-        const roomId =
-            socket.data.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        const room =
-            rooms.get(roomId);
+        if (!room || socket.id !== room.host) return;
 
-        if (!room) {
-            return;
-        }
+        const userId = data?.userId;
 
-        if (
-            socket.id !== room.host
-        ) {
-            return;
-        }
+        if (!room.speakers.has(userId)) return;
 
-        const userId =
-            data?.userId;
+        room.speakers.delete(userId);
 
-        if (!userId) {
-            return;
-        }
+        io.to(userId).emit("removed-from-mic");
 
-        room.speakers.delete(
-            userId
-        );
-
-        io.to(userId).emit(
-            "removed-from-mic"
-        );
-
-        io.to(roomId).emit(
-            "speaker-left",
-            {
-                userId: userId
-            }
-        );
-
+        io.to(room.id).emit("speaker-left", {
+            userId: userId
+        });
     });
 
     /* =================================================
@@ -504,105 +430,55 @@ io.on("connection", (socket) => {
 
     socket.on("mute-speaker", (data) => {
 
-        const roomId =
-            socket.data.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        const room =
-            rooms.get(roomId);
+        if (!room || socket.id !== room.host) return;
 
-        if (!room) {
-            return;
-        }
+        const userId = data?.userId;
 
-        if (
-            socket.id !== room.host
-        ) {
-            return;
-        }
+        if (!room.speakers.has(userId)) return;
 
-        const userId =
-            data?.userId;
-
-        if (!userId) {
-            return;
-        }
-
-        io.to(userId).emit(
-            "force-mute"
-        );
-
+        io.to(userId).emit("force-mute");
     });
 
     /* =================================================
-       WEBRTC OFFER
+       WEBRTC SIGNALING
     ================================================= */
+
+    function relaySignal(eventName, data, fieldName) {
+
+        const room = getRoom(socket.data.roomId);
+
+        if (!room || !isRoomMember(socket, room)) return;
+
+        if (!data || !data.target || !data[fieldName]) return;
+
+        const target = String(data.target);
+
+        const targetSocket = io.sockets.sockets.get(target);
+
+        if (!targetSocket) return;
+
+        if (targetSocket.data.roomId !== room.id) return;
+
+        if (target === socket.id) return;
+
+        io.to(target).emit(eventName, {
+            [fieldName]: data[fieldName],
+            from: socket.id
+        });
+    }
 
     socket.on("offer", (data) => {
-
-        if (
-            !data ||
-            !data.target ||
-            !data.offer
-        ) {
-            return;
-        }
-
-        io.to(data.target).emit(
-            "offer",
-            {
-                offer: data.offer,
-                from: socket.id
-            }
-        );
-
+        relaySignal("offer", data, "offer");
     });
-
-    /* =================================================
-       WEBRTC ANSWER
-    ================================================= */
 
     socket.on("answer", (data) => {
-
-        if (
-            !data ||
-            !data.target ||
-            !data.answer
-        ) {
-            return;
-        }
-
-        io.to(data.target).emit(
-            "answer",
-            {
-                answer: data.answer,
-                from: socket.id
-            }
-        );
-
+        relaySignal("answer", data, "answer");
     });
 
-    /* =================================================
-       ICE
-    ================================================= */
-
     socket.on("ice-candidate", (data) => {
-
-        if (
-            !data ||
-            !data.target ||
-            !data.candidate
-        ) {
-            return;
-        }
-
-        io.to(data.target).emit(
-            "ice-candidate",
-            {
-                candidate: data.candidate,
-                from: socket.id
-            }
-        );
-
+        relaySignal("ice-candidate", data, "candidate");
     });
 
     /* =================================================
@@ -611,337 +487,209 @@ io.on("connection", (socket) => {
 
     socket.on("chat", (data) => {
 
-        const roomId =
-            socket.data.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        if (!roomId) {
-            return;
-        }
+        if (!room || !isRoomMember(socket, room)) return;
 
-        const text =
-            String(
-                data?.text || ""
-            ).trim();
+        const message = cleanText(data?.text, 500);
 
-        if (!text) {
-            return;
-        }
+        if (!message) return;
 
-        io.to(roomId).emit(
-            "chat",
-            {
-                userId: socket.data.userId,
-
-                socketId: socket.id,
-
-                userName:
-                    socket.data.userName ||
-                    "عضو",
-
-                text: text
-            }
-        );
-
+        io.to(room.id).emit("chat", {
+            userId: socket.data.userId,
+            socketId: socket.id,
+            userName: socket.data.userName,
+            text: message
+        });
     });
 
     /* =================================================
-       GIFTS + LUCKY 🍀
+       GIFTS
     ================================================= */
 
     socket.on("gift", async (data) => {
 
-        const roomId =
-            socket.data.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        if (!roomId) {
-            return;
-        }
+        if (!room || !isRoomMember(socket, room)) return;
 
-        const giftKey =
-            String(
-                data?.giftKey ||
-                data?.gift ||
-                ""
-            ).trim();
-
-        if (!giftKey) {
-            return;
-        }
-
-        let quantity =
-            parseInt(
-                data?.quantity
-            ) || 1;
-
-        quantity =
-            Math.max(
-                1,
-                Math.min(
-                    600,
-                    quantity
-                )
-            );
-
-        const userId =
-            parseInt(
-                socket.data.userId ||
-                data?.userId ||
-                0
-            );
-
-        /*
-         * الهدية تظهر في البث
-         */
-
-        io.to(roomId).emit(
-            "gift",
-            {
-                userId: userId,
-
-                socketId: socket.id,
-
-                userName:
-                    socket.data.userName ||
-                    "عضو",
-
-                gift: giftKey,
-
-                quantity: quantity
-            }
+        const giftKey = cleanText(
+            data?.giftKey || data?.gift,
+            80
         );
 
-        /*
-         * إذا لم يكن لدينا user_id
-         * لا نحسب الحظ
-         */
+        if (!giftKey) return;
 
-        if (!userId) {
-            return;
-        }
+        const quantity = Math.max(
+            1,
+            Math.min(600, parseInt(data?.quantity, 10) || 1)
+        );
+
+        // لا نثق في userId القادم من المتصفح.
+        // نستخدم فقط هوية الجلسة المسجلة على الاتصال.
+        const userId = socket.data.userId;
 
         try {
 
-            /* =================================================
-               قراءة إعدادات الحظ
-            ================================================= */
+            let giftName = giftKey;
+            let giftPrice = 0;
 
-            const [luckySettings] =
-                await db.promise().query(`
-                    SELECT
-                        enabled,
-                        min_percent,
-                        max_percent
-                    FROM joy_lucky_settings
-                    WHERE id = 1
-                    LIMIT 1
-                `);
+            if (userId > 0) {
 
-            if (
-                !luckySettings.length ||
-                Number(
-                    luckySettings[0].enabled
-                ) !== 1
-            ) {
-                return;
-            }
-
-            const minPercent =
-                Number(
-                    luckySettings[0].min_percent
+                const [giftRows] = await db.promise().query(
+                    `SELECT gift_key, gift_name, price, enabled
+                     FROM joy_gift_settings
+                     WHERE gift_key = ? AND enabled = 1
+                     LIMIT 1`,
+                    [giftKey]
                 );
 
-            const maxPercent =
-                Number(
-                    luckySettings[0].max_percent
-                );
-
-            /*
-             * قراءة سعر الهدية من قاعدة البيانات
-             */
-
-            const [giftRows] =
-                await db.promise().query(`
-                    SELECT
-                        gift_key,
-                        gift_name,
-                        price,
-                        enabled
-                    FROM joy_gift_settings
-                    WHERE gift_key = ?
-                    AND enabled = 1
-                    LIMIT 1
-                `, [giftKey]);
-
-            if (!giftRows.length) {
-                return;
-            }
-
-            const giftPrice =
-                Number(
-                    giftRows[0].price
-                );
-
-            if (
-                !Number.isFinite(giftPrice) ||
-                giftPrice <= 0
-            ) {
-                return;
-            }
-
-            /*
-             * القيمة الإجمالية
-             */
-
-            const totalPrice =
-                giftPrice * quantity;
-
-            /*
-             * اختيار نسبة الحظ
-             * بين 1% و5% حسب إعدادات الأدمن
-             */
-
-            const rewardPercent =
-                minPercent +
-                Math.random() *
-                (
-                    maxPercent -
-                    minPercent
-                );
-
-            const finalPercent =
-                Math.round(
-                    rewardPercent * 100
-                ) / 100;
-
-            /*
-             * حساب المردود
-             */
-
-            const rewardCoins =
-                Math.floor(
-                    totalPrice *
-                    finalPercent /
-                    100
-                );
-
-            if (
-                rewardCoins <= 0
-            ) {
-                return;
-            }
-
-            /*
-             * إضافة المردود إلى محفظة المرسل
-             */
-
-            await db.promise().query(`
-                INSERT INTO joy_coin_wallets
-                (
-                    user_id,
-                    balance,
-                    total_earned,
-                    total_spent
-                )
-                VALUES (?, ?, ?, 0)
-
-                ON DUPLICATE KEY UPDATE
-
-                    balance =
-                        balance + VALUES(balance),
-
-                    total_earned =
-                        total_earned +
-                        VALUES(total_earned)
-            `, [
-                userId,
-                rewardCoins,
-                rewardCoins
-            ]);
-
-            /*
-             * تسجيل عملية الحظ
-             */
-
-            await db.promise().query(`
-                INSERT INTO joy_lucky_rewards
-                (
-                    user_id,
-                    gift_key,
-                    gift_price,
-                    reward_percent,
-                    reward_coins,
-                    room_id
-                )
-                VALUES (?, ?, ?, ?, ?, ?)
-            `, [
-                userId,
-                giftKey,
-                totalPrice,
-                finalPercent,
-                rewardCoins,
-                roomId
-            ]);
-
-            /*
-             * إرسال نتيجة الحظ إلى المرسل فقط
-             */
-
-            socket.emit(
-                "lucky-reward",
-                {
-                    success: true,
-
-                    gift: giftKey,
-
-                    giftPrice: totalPrice,
-
-                    percent: finalPercent,
-
-                    rewardCoins: rewardCoins,
-
-                    message:
-                        `🍀 مبروك! حصلت على ${rewardCoins} عملة`
+                if (!giftRows.length) {
+                    socket.emit("gift-error", {
+                        message: "هذه الهدية غير متاحة حالياً."
+                    });
+                    return;
                 }
+
+                giftName = giftRows[0].gift_name;
+                giftPrice = Number(giftRows[0].price);
+
+                if (
+                    !Number.isFinite(giftPrice) ||
+                    giftPrice <= 0
+                ) {
+                    socket.emit("gift-error", {
+                        message: "سعر الهدية غير صالح."
+                    });
+                    return;
+                }
+            }
+
+            io.to(room.id).emit("gift", {
+                userId: userId,
+                socketId: socket.id,
+                userName: socket.data.userName,
+                gift: giftKey,
+                giftName: giftName,
+                quantity: quantity
+            });
+
+            if (userId <= 0) return;
+
+            /* =========================================
+               LUCKY SETTINGS
+            ========================================= */
+
+            const [settings] = await db.promise().query(
+                `SELECT enabled, min_percent, max_percent
+                 FROM joy_lucky_settings
+                 WHERE id = 1
+                 LIMIT 1`
             );
 
-            /*
-             * إعلان بسيط في البث
-             */
+            if (
+                !settings.length ||
+                Number(settings[0].enabled) !== 1
+            ) {
+                return;
+            }
 
-            io.to(roomId).emit(
-                "lucky-result",
-                {
-                    userId: userId,
+            let minPercent = Number(settings[0].min_percent);
+            let maxPercent = Number(settings[0].max_percent);
 
-                    userName:
-                        socket.data.userName ||
-                        "عضو",
+            if (
+                !Number.isFinite(minPercent) ||
+                !Number.isFinite(maxPercent)
+            ) {
+                return;
+            }
 
-                    rewardCoins:
-                        rewardCoins,
+            minPercent = Math.max(0, Math.min(100, minPercent));
+            maxPercent = Math.max(0, Math.min(100, maxPercent));
 
-                    percent:
-                        finalPercent
-                }
+            if (maxPercent < minPercent) {
+                [minPercent, maxPercent] = [maxPercent, minPercent];
+            }
+
+            const totalPrice = giftPrice * quantity;
+
+            const rewardPercent = minPercent +
+                Math.random() * (maxPercent - minPercent);
+
+            const finalPercent = Math.round(
+                rewardPercent * 100
+            ) / 100;
+
+            const rewardCoins = Math.floor(
+                totalPrice * finalPercent / 100
             );
+
+            if (rewardCoins <= 0) return;
+
+            /* =========================================
+               WALLET
+            ========================================= */
+
+            await db.promise().query(
+                `INSERT INTO joy_coin_wallets
+                 (user_id, balance, total_earned, total_spent)
+                 VALUES (?, ?, ?, 0)
+                 ON DUPLICATE KEY UPDATE
+                    balance = balance + VALUES(balance),
+                    total_earned = total_earned + VALUES(total_earned)`,
+                [userId, rewardCoins, rewardCoins]
+            );
+
+            /* =========================================
+               RECORD LUCKY REWARD
+            ========================================= */
+
+            await db.promise().query(
+                `INSERT INTO joy_lucky_rewards
+                 (user_id, gift_key, gift_price, reward_percent,
+                  reward_coins, room_id)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [
+                    userId,
+                    giftKey,
+                    totalPrice,
+                    finalPercent,
+                    rewardCoins,
+                    room.id
+                ]
+            );
+
+            socket.emit("lucky-reward", {
+                success: true,
+                gift: giftKey,
+                giftPrice: totalPrice,
+                percent: finalPercent,
+                rewardCoins: rewardCoins,
+                message: `🍀 مبروك! حصلت على ${rewardCoins} عملة`
+            });
+
+            io.to(room.id).emit("lucky-result", {
+                userId: userId,
+                userName: socket.data.userName,
+                rewardCoins: rewardCoins,
+                percent: finalPercent
+            });
 
             console.log(
                 "LUCKY:",
                 userId,
                 giftKey,
-                finalPercent + "%",
                 rewardCoins
             );
 
         } catch (error) {
 
-            console.error(
-                "LUCKY ERROR:",
-                error
-            );
+            console.error("GIFT / LUCKY ERROR:", error.message);
 
+            socket.emit("gift-error", {
+                message: "تعذر إتمام معالجة الهدية."
+            });
         }
-
     });
 
     /* =================================================
@@ -950,37 +698,27 @@ io.on("connection", (socket) => {
 
     socket.on("end-room", (data) => {
 
-        const roomId =
-            typeof data === "string"
-                ? data
-                : data?.roomId;
+        const room = getRoom(socket.data.roomId);
 
-        const room =
-            rooms.get(roomId);
+        if (!room || socket.id !== room.host) return;
 
-        if (!room) {
-            return;
-        }
+        io.to(room.id).emit("room-ended");
 
-        if (
-            socket.id !== room.host
-        ) {
-            return;
-        }
+        rooms.delete(room.id);
 
-        io.to(roomId).emit(
-            "room-ended"
-        );
+        socket.leave(room.id);
+        socket.data.roomId = null;
+        socket.data.role = null;
 
-        rooms.delete(
-            roomId
-        );
+        console.log("ROOM ENDED:", room.id);
+    });
 
-        console.log(
-            "ROOM ENDED:",
-            roomId
-        );
+    /* =================================================
+       LEAVE ROOM
+    ================================================= */
 
+    socket.on("leave-room", () => {
+        removeSocketFromRoom(socket);
     });
 
     /* =================================================
@@ -989,121 +727,17 @@ io.on("connection", (socket) => {
 
     socket.on("disconnect", () => {
 
-        console.log(
-            "DISCONNECTED:",
-            socket.id
-        );
+        console.log("DISCONNECTED:", socket.id);
 
-        const roomId =
-            socket.data.roomId;
-
-        if (!roomId) {
-            return;
-        }
-
-        const room =
-            rooms.get(roomId);
-
-        if (!room) {
-            return;
-        }
-
-        /*
-         * المضيفة خرجت
-         */
-
-        if (
-            room.host === socket.id
-        ) {
-
-            io.to(roomId).emit(
-                "room-ended"
-            );
-
-            rooms.delete(
-                roomId
-            );
-
-            console.log(
-                "HOST LEFT:",
-                roomId
-            );
-
-            return;
-        }
-
-        /*
-         * حذف المشاهد
-         */
-
-        room.viewers.delete(
-            socket.id
-        );
-
-        /*
-         * حذف الطلب
-         */
-
-        room.requests.delete(
-            socket.id
-        );
-
-        /*
-         * حذف المتحدث
-         */
-
-        if (
-            room.speakers.has(
-                socket.id
-            )
-        ) {
-
-            room.speakers.delete(
-                socket.id
-            );
-
-            io.to(roomId).emit(
-                "speaker-left",
-                {
-                    userId:
-                        socket.id
-                }
-            );
-
-        }
-
-        /*
-         * إبلاغ المضيفة
-         */
-
-        io.to(room.host).emit(
-            "viewer-left",
-            {
-                viewerId:
-                    socket.id
-            }
-        );
-
-        sendViewerCount(
-            roomId
-        );
-
+        removeSocketFromRoom(socket);
     });
 
 });
 
 /* =================================================
-   SERVER
+   SERVER START
 ================================================= */
 
-server.listen(
-    PORT,
-    "0.0.0.0",
-    () => {
-
-        console.log(
-            `JoyLive server running on port ${PORT}`
-        );
-
-    }
-);
+server.listen(PORT, "0.0.0.0", () => {
+    console.log(`JoyLive server running on port ${PORT}`);
+});
